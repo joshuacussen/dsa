@@ -170,6 +170,8 @@ function render() {
 function applyVisibility() {
   const showCode = settings.code.value;
   $('#side').hidden = !showCode;
+  $('#stepCard').hidden = !showCode;
+  $('#watchCard').hidden = !settings.vars;
   $('#stackCard').hidden = !settings.stack.value;
   $('#showStackWrap').hidden = settings.stack.locked || !showCode;
   $('#showStack').checked = settings.stack.value;

@@ -36,7 +36,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=ec2a1d74">
+<link rel="stylesheet" href="css/style.css?v=6904de36">
 </head>
 <body>
 <div class="app">
@@ -61,7 +61,8 @@
   </header>
 
   <div class="grid" id="grid">
-    <section class="card" aria-labelledby="h-ds">
+    <div class="main">
+    <section class="card" id="opsCard" aria-labelledby="h-ds">
       <h2 id="h-ds">Array-based stack</h2>
 
       <div class="row" id="ops">
@@ -85,33 +86,40 @@
         <label class="small">Size <select id="size" aria-label="Size"></select></label>
         <button class="btn" id="reset" type="button">Clear stack</button>
       </div>
+    </section>
 
+    <section class="card" id="stepCard" aria-labelledby="h-step">
+      <h2 id="h-step">Step through the code</h2>
+      <div class="row" id="steps">
+        <div class="seg" role="group" aria-label="Run mode">
+          <button type="button" data-mode="step" aria-pressed="true">Step</button>
+          <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
+        </div>
+        <button class="btn" id="back" type="button" title="Go back one step (left arrow key)">Step back</button>
+        <button class="btn" id="next" type="button" title="Go forward one step (right arrow key)">Step forward</button>
+        <button class="btn" id="skip" type="button">Finish</button>
+        <label class="small">Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
+      </div>
+      <p class="hint">The highlighted line is the one about to run. The left and right arrow keys also step back and forward.</p>
+    </section>
+
+    <section class="card" id="visualCard" aria-label="Visualisation">
       <div class="stage" id="stage">
         <!-- the structure's view fills this in -->
       </div>
 
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="watchCard" aria-labelledby="h-watch">
+      <h2 id="h-watch">Watch window</h2>
       <div class="watch" id="watch" aria-label="Watch window: variables"></div>
     </section>
+    </div>
 
     <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the visual and code panels" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
 
     <div class="side" id="side">
-      <section class="card" id="stepCard" aria-labelledby="h-step">
-        <h2 id="h-step">Step through the code</h2>
-        <div class="row" id="steps">
-          <div class="seg" role="group" aria-label="Run mode">
-            <button type="button" data-mode="step" aria-pressed="true">Step</button>
-            <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
-          </div>
-          <button class="btn" id="back" type="button" title="Go back one step (left arrow key)">Step back</button>
-          <button class="btn" id="next" type="button" title="Go forward one step (right arrow key)">Step forward</button>
-          <button class="btn" id="skip" type="button">Finish</button>
-          <label class="small">Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
-        </div>
-        <p class="hint">The highlighted line is the one about to run. The left and right arrow keys also step back and forward.</p>
-      </section>
-
       <section class="card" id="stackCard" aria-labelledby="h-stack">
         <h2 id="h-stack">Call stack</h2>
         <div id="stack"></div>
@@ -141,6 +149,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=20e3ef98"></script>
+<script type="module" src="js/main.js?v=83313aef"></script>
 </body>
 </html>

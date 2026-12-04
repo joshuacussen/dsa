@@ -77,12 +77,12 @@ and never reveal steps.
 
 ## Layout
 
-`.app` is up to 1600px wide. A grid holds the visual card, a draggable divider (`#divider`, keyboard
-accessible, 25%–75%, remembered in `dsv.split`) and the code card; below 860px it stacks. A Zoom
+`.app` is up to 1600px wide. A grid holds the main column (`.main`: separate cards `#opsCard` operations and settings, `#stepCard` stepping, `#visualCard` the visualisation and message, `#watchCard` the watch window), a draggable divider (`#divider`, keyboard
+accessible, 25%–75%, remembered in `dsv.split`) and the right column (`#side`: `#stackCard`, `#codeCard`); below 860px it stacks in that order. A Zoom
 control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code and watch window text size is a
 setting (header "Code size", `?codesize=s|m|l|xl`, CSS variable `--code-size`); an earlier automatic scaling
 by container query was removed because Joshua did not like the size changing. The step controls are their own
-card (`#stepCard`, labelled "Step back" / "Step forward") above the code card, inside `#side`. Joshua uses it both
+card (`#stepCard`, labelled "Step back" / "Step forward"), in the main column under the operations; it is hidden with the code. Joshua uses it both
 projected in lessons and on students' laptops/Chromebooks.
 
 ## Decisions for trees (agreed with Joshua, not built yet)

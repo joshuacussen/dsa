@@ -775,31 +775,41 @@ test('the arrow keys on the divider resize the panels and do not also step the c
   await page.ctx.close();
 });
 
-/* ---------- stepping has its own card ---------- */
-test('stepping is its own card above the code, with Step back and Step forward', async () => {
+/* ---------- the main column is a stack of separate cards ---------- */
+test('left column: operations, then stepping, then the visualisation, then the watch window, each its own card', async () => {
   const page = await openWide('ds=stack&code=on', 1400);
-  const visual = page.locator('section.card').first();
-  assert.equal(await visual.locator('#next').count(), 0, 'not inside the visual card');
-  assert.equal(await visual.locator('#back').count(), 0);
+  const ids = ['#opsCard', '#stepCard', '#visualCard', '#watchCard'];
+  const boxes = [];
+  for (const id of ids) boxes.push(await page.locator(id).boundingBox());
+  for (let i = 1; i < boxes.length; i++) {
+    assert.ok(boxes[i].y >= boxes[i - 1].y + boxes[i - 1].height - 1, `${ids[i]} is under ${ids[i - 1]}`);
+    assert.ok(Math.abs(boxes[i].x - boxes[0].x) < 2 && Math.abs(boxes[i].width - boxes[0].width) < 2, 'same column');
+  }
+  assert.equal(await page.locator('#opsCard #opBtns').count(), 1);
   assert.equal(await page.locator('#stepCard #next').count(), 1);
+  assert.equal(await page.locator('#visualCard #stage').count(), 1);
+  assert.equal(await page.locator('#watchCard #watch').count(), 1);
   assert.equal(await page.locator('#back').innerText(), 'Step back');
   assert.equal(await page.locator('#next').innerText(), 'Step forward');
   assert.equal(await page.locator('#skip').innerText(), 'Finish');
-  const step = await page.locator('#stepCard').boundingBox();
-  const code = await page.locator('#codeCard').boundingBox();
-  assert.ok(step.y + step.height <= code.y, 'above the code');
-  assert.ok(Math.abs(step.x - code.x) < 2 && Math.abs(step.width - code.width) < 2, 'same column');
+  assert.equal(await page.locator('#side #codeCard').count(), 1, 'the code stays on the right');
   await page.uncheck('#showCode');
-  assert.equal(await page.locator('#stepCard').isVisible(), false, 'hidden with the code');
+  assert.equal(await page.locator('#stepCard').isVisible(), false, 'stepping is hidden with the code');
+  assert.equal(await page.locator('#watchCard').isVisible(), true);
   await page.ctx.close();
+  const novars = await openWide('ds=stack&vars=off', 1400);
+  assert.equal(await novars.locator('#watchCard').isVisible(), false, '?vars=off hides the watch card');
+  await novars.ctx.close();
 });
 
-test('stepping card: on a narrow screen it follows the visual, above the code', async () => {
+test('on a narrow screen the cards stack in order, with the code below them', async () => {
   const page = await openWide('ds=stack&code=on', 700);
-  const a = await page.locator('section.card').first().boundingBox();
-  const s2 = await page.locator('#stepCard').boundingBox();
-  const c2 = await page.locator('#codeCard').boundingBox();
-  assert.ok(s2.y >= a.y + a.height - 1 && c2.y >= s2.y + s2.height - 1);
+  let y = -1;
+  for (const id of ['#opsCard', '#stepCard', '#visualCard', '#watchCard', '#codeCard']) {
+    const b = await page.locator(id).boundingBox();
+    assert.ok(b.y >= y - 1, `${id} follows the previous card`);
+    y = b.y + b.height;
+  }
   await page.ctx.close();
 });
 
