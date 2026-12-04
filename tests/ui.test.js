@@ -297,3 +297,125 @@ test('every script and the stylesheet is requested with a version, and the page 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+/* ---------- implementations: the linear queue ---------- */
+test('implementation selector: queue offers linear and circular, stack has just one so none is shown', async () => {
+  const page = await open();
+  assert.equal(await page.locator('#implWrap').isVisible(), false, 'stack: one implementation');
+  await page.click('#nav [data-ds="queue"]');
+  assert.equal(await page.locator('#implWrap').isVisible(), true);
+  assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Linear (array)', 'Circular (array)']);
+  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue', 'circular is the default');
+  await page.selectOption('#impl', 'linear');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
+  assert.equal(await page.locator('#optionWrap').isVisible(), true, 'linear has a "when it empties" option');
+  await page.selectOption('#impl', 'circular');
+  assert.equal(await page.locator('#optionWrap').isVisible(), false);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('?impl=linear alone picks the queue and locks the implementation', async () => {
+  const page = await open('impl=linear');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
+  assert.equal(await page.locator('#implWrap').isVisible(), false);
+  assert.ok(await page.locator('[data-op="enqueue"]').count());
+  await page.ctx.close();
+});
+
+test('?impl= that does not belong to the structure is ignored', async () => {
+  const page = await open('ds=stack&impl=linear');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Array-based stack');
+  await page.ctx.close();
+});
+
+test('the implementation choice is remembered per structure', async () => {
+  const page = await open();
+  await page.click('#nav [data-ds="queue"]');
+  await page.selectOption('#impl', 'linear');
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
+  await page.ctx.close();
+});
+
+for (const pointer of ['last-item', 'next-free']) {
+  test(`linear queue (${pointer}): slots behind front are wasted and the queue reports full`, async () => {
+    const page = await open(`impl=linear&rear=${pointer}&empty=keep`);
+    await page.selectOption('#size', '3');
+    for (const v of ['a', 'b', 'c']) await finishOp(page, 'enqueue', v);
+    await finishOp(page, 'dequeue'); await finishOp(page, 'dequeue');
+    assert.equal(await page.locator('.box.wasted').count(), 2);
+    assert.match(await page.locator('#stage .legend').innerText(), /Hatched slots are behind front/);
+    await finishOp(page, 'isFull');
+    assert.match(await msg(page), /full/);
+    await finishOp(page, 'enqueue', 'd');
+    assert.equal(await msg(page), 'Exception: Queue overflow');
+    assert.deepEqual(Object.keys(await chips(page)), ['front', 'rear', 'size'], 'no length variable');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  });
+
+  test(`linear queue (${pointer}): resetting the pointers when empty makes the whole array usable again`, async () => {
+    const page = await open(`impl=linear&rear=${pointer}&empty=reset`);
+    await page.selectOption('#size', '3');
+    for (const v of ['a', 'b', 'c']) await finishOp(page, 'enqueue', v);
+    for (let i = 0; i < 3; i++) await finishOp(page, 'dequeue');
+    assert.equal((await chips(page)).front, '0');
+    assert.equal((await chips(page)).rear, pointer === 'last-item' ? '-1' : '0');
+    assert.equal(await page.locator('.box.wasted').count(), 0);
+    await finishOp(page, 'enqueue', 'z');
+    assert.equal(await msg(page), 'Enqueued z.');
+    await page.ctx.close();
+  });
+}
+
+test('linear queue: the "when it empties" option can be fixed from the URL and hides its control', async () => {
+  const page = await open('impl=linear&empty=reset');
+  assert.equal(await page.locator('#optionWrap').isVisible(), false);
+  await finishOp(page, 'enqueue', '1');
+  await finishOp(page, 'dequeue');
+  assert.equal((await chips(page)).front, '0', 'pointers went back to the start');
+  await page.ctx.close();
+});
+
+for (const pointer of ['last-item', 'next-free']) {
+  for (const empty of ['keep', 'reset']) {
+    for (const lang of ['python', 'ocr']) {
+      for (const style of ['oop', 'procedural']) {
+        test(`linear queue/${pointer}/${empty}/${lang}/${style}: stepping always highlights exactly one line`, async () => {
+          const page = await open(`impl=linear&rear=${pointer}&empty=${empty}&lang=${lang}&style=${style}&code=on`);
+          await page.selectOption('#size', '3');
+          // Fill, empty and overflow so that every path through every operation is stepped through
+          const script = ['enqueue', 'enqueue', 'dequeue', 'peek', 'isEmpty', 'isFull', 'dequeue', 'dequeue', 'enqueue', 'enqueue', 'enqueue', 'enqueue'];
+          for (const name of script) {
+            await page.fill('#val', '9');
+            await op(page, name);
+            let guard = 30;
+            while (await page.locator('#next').isEnabled() && guard--) {
+              assert.equal(await page.locator('.ln.active').count(), 1, `${name}: one active line`);
+              await page.click('#next');
+            }
+            assert.ok(guard > 0, `${name} finished`);
+          }
+          assert.deepEqual(page.errors, []);
+          await page.ctx.close();
+        });
+      }
+    }
+  }
+}
+
+test('linear queue with reset: dequeue calls isEmpty() a second time, from the second if', async () => {
+  const page = await open('impl=linear&rear=last-item&empty=reset&lang=python&style=oop&code=on');
+  await page.fill('#val', '1'); await op(page, 'enqueue'); await page.click('#skip');
+  await op(page, 'dequeue');
+  const titles = [];
+  while (await page.locator('#next').isEnabled()) {
+    if (await page.locator('#callBox').isVisible()) titles.push(await page.locator('#callTitle').innerText());
+    await page.click('#next');
+  }
+  assert.ok(titles.some((t) => /called from line 2$/i.test(t)), 'first call, from line 2');
+  assert.ok(titles.some((t) => /called from line 6$/i.test(t)), `second call, from line 6: ${titles}`);
+  await page.ctx.close();
+});

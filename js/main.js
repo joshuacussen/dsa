@@ -1,5 +1,5 @@
-import { settings, update } from './settings.js';
-import { structures, STRUCTURE_IDS } from './structures/index.js';
+import { settings, update, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
+import { structures, STRUCTURE_IDS, conventionFor } from './structures/index.js';
 import { Runner } from './engine.js';
 import { listing, renderListing, setActive, formatValue } from './code-view.js';
 
@@ -11,7 +11,18 @@ const introPlay = () => `Try the operations and watch how the ${struct.noun} beh
 
 const runner = new Runner();
 
-let struct = structures[settings.ds.value];   // the structure being shown
+// A structure (stack, queue) has implementations; `struct` is the implementation being shown.
+function initialStructure() {
+  // ?impl=linear alone is enough to pick the queue
+  if (!urlHasDs && urlImplementation) {
+    const id = STRUCTURE_IDS.find((d) => urlImplementation in structures[d].implementations);
+    if (id) return id;
+  }
+  return settings.ds.value;
+}
+let group = structures[initialStructure()];   // the structure: stack or queue
+let implSetting = implementation(group.id, Object.keys(group.implementations), group.defaultImpl);
+let struct = group.implementations[implSetting.value];
 let view = null;                              // its view, built in setStructure()
 let size = 6;
 let S = null;               // the structure's state
@@ -23,7 +34,7 @@ let curLines = [];                     // the listing shown in the main code pan
 let hasResult = false, resultVal = null;
 let intro = true;
 
-const conv = () => struct.conventions[settings[struct.pointerKey].value];
+const conv = () => conventionFor(struct, (k) => settings[k].value);
 const lang = () => settings.lang.value;
 const style = () => settings.style.value;
 
@@ -88,6 +99,8 @@ function render() {
   $('#val').disabled = running;
   $('#size').disabled = running;
   $('#pointer').disabled = running;
+  $('#option').disabled = running;
+  $('#impl').disabled = running;
   $('#next').disabled = !(running && runner.mode === 'step');
   $('#skip').disabled = !running;
   $$('#tabs button').forEach((b) => (b.disabled = running));
@@ -101,6 +114,9 @@ function applyVisibility() {
   $('#showCodeWrap').hidden = settings.code.locked;
   $('#showCode').checked = showCode;
   $('#pointerWrap').hidden = settings[struct.pointerKey].locked;
+  const opt = struct.options && struct.options[0];
+  $('#optionWrap').hidden = !opt || settings[opt.key].locked;
+  $('#implWrap').hidden = Object.keys(group.implementations).length < 2 || implSetting.locked;
   $$('#nav [data-ds]').forEach((b) => { b.hidden = settings.ds.locked; });
   $('#langSeg').hidden = settings.lang.locked;
   $('#styleSeg').hidden = settings.style.locked;
@@ -201,6 +217,11 @@ $('#tabs').addEventListener('click', (e) => {
 });
 
 $('#pointer').addEventListener('change', (e) => { update(struct.pointerKey, e.target.value); resetState(); });
+$('#option').addEventListener('change', (e) => { update(struct.options[0].key, e.target.value); resetState(); });
+$('#impl').addEventListener('change', (e) => {
+  updateImplementation(group.id, e.target.value);
+  setStructure(group.id, e.target.value);
+});
 $('#size').addEventListener('change', (e) => { size = Number(e.target.value); resetState(); });
 
 $('#showCode').addEventListener('change', (e) => {
@@ -225,9 +246,13 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- choosing a structure ---------- */
-function setStructure(id) {
+function setStructure(dsId, implId) {
   runner.stop();
-  struct = structures[id];
+  group = structures[dsId];
+  const ids = Object.keys(group.implementations);
+  implSetting = implementation(dsId, ids, group.defaultImpl);
+  if (implId && !implSetting.locked) implSetting = { value: implId, locked: false };
+  struct = group.implementations[implSetting.value];
   viewOp = struct.opOrder[0];
   view = struct.createView($('#stage'));
 
@@ -236,7 +261,30 @@ function setStructure(id) {
   $('#reset').textContent = struct.clearLabel;
   $('#val').setAttribute('aria-label', 'Value to ' + struct.valueOp);
   $('#pointer').value = settings[struct.pointerKey].value;
-  $$('#nav [data-ds]').forEach((b) => b.setAttribute('aria-current', b.dataset.ds === id ? 'page' : 'false'));
+  $$('#nav [data-ds]').forEach((b) => b.setAttribute('aria-current', b.dataset.ds === dsId ? 'page' : 'false'));
+
+  const implSel = $('#impl');
+  implSel.innerHTML = '';
+  ids.forEach((k) => {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = group.implementations[k].label;
+    implSel.appendChild(o);
+  });
+  implSel.value = implSetting.value;
+
+  const opt = struct.options && struct.options[0];
+  if (opt) {
+    $('#optionLabel').textContent = opt.label;
+    const sel = $('#option');
+    sel.innerHTML = '';
+    opt.choices.forEach(([value, text]) => {
+      const o = document.createElement('option');
+      o.value = value; o.textContent = text;
+      sel.appendChild(o);
+    });
+    sel.value = settings[opt.key].value;
+  }
+  applyVisibility();
 
   const ops = $('#opBtns');
   ops.innerHTML = '';
@@ -261,7 +309,7 @@ function setStructure(id) {
     b.dataset.ds = id;
     b.textContent = structures[id].nav;
     b.addEventListener('click', () => {
-      if (runner.running || id === struct.id) return;
+      if (runner.running || id === group.id) return;
       update('ds', id);
       setStructure(id);
     });
@@ -277,6 +325,5 @@ function setStructure(id) {
   }
   runner.delay = 1300 - Number($('#speed').value) * 110;
 
-  applyVisibility();
-  setStructure(struct.id);
+  setStructure(group.id, implSetting.value);
 })();

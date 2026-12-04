@@ -23,8 +23,10 @@ export const OP_META = {
 /** The next index after i, going back to 0 after the last slot. */
 export const wrap = (i, size) => (i + 1) % size;
 
-/** Builds the "setup" listing for a convention. `rearStart` is the starting value of rear. */
-export function makeSetup(rearStart) {
+/** Builds the "setup" listing. `rearStart` is the starting value of rear. A circular queue also
+ *  has a length attribute (how many items it holds); a linear queue does not. */
+export function makeSetupFor({ rearStart, circular }) {
+  const len = (text, ind) => (circular ? [{ ind, text }] : []);
   return function setup(lang, style, n) {
     if (lang === 'py' && style === 'oop') {
       return [
@@ -34,7 +36,7 @@ export function makeSetup(rearStart) {
         { ind: 2, text: 'self.items = [None] * size' },
         { ind: 2, text: 'self.front = 0' },
         { ind: 2, text: `self.rear = ${rearStart}` },
-        { ind: 2, text: 'self.length = 0' },
+        ...len('self.length = 0', 2),
         { ind: 0, text: `my_queue = Queue(${n})` }
       ];
     }
@@ -44,7 +46,7 @@ export function makeSetup(rearStart) {
         { ind: 0, text: 'items = [None] * size' },
         { ind: 0, text: 'front = 0' },
         { ind: 0, text: `rear = ${rearStart}` },
-        { ind: 0, text: 'length = 0' }
+        ...len('length = 0', 0)
       ];
     }
     if (style === 'oop') {
@@ -53,13 +55,13 @@ export function makeSetup(rearStart) {
         { ind: 1, text: `private array items[${n}]` },
         { ind: 1, text: 'private front' },
         { ind: 1, text: 'private rear' },
-        { ind: 1, text: 'private length' },
+        ...len('private length', 1),
         { ind: 1, text: 'private size' },
         { ind: 1, text: 'public procedure new()' },
         { ind: 2, text: `size = ${n}` },
         { ind: 2, text: 'front = 0' },
         { ind: 2, text: `rear = ${rearStart}` },
-        { ind: 2, text: 'length = 0' },
+        ...len('length = 0', 2),
         { ind: 1, text: 'endprocedure' },
         { ind: 0, text: 'endclass' },
         { ind: 0, text: 'myQueue = new Queue()' }
@@ -70,10 +72,12 @@ export function makeSetup(rearStart) {
       { ind: 0, text: `global array items[${n}]` },
       { ind: 0, text: 'global front = 0' },
       { ind: 0, text: `global rear = ${rearStart}` },
-      { ind: 0, text: 'global length = 0' }
+      ...len('global length = 0', 0)
     ];
   };
 }
+
+export const makeSetup = (rearStart) => makeSetupFor({ rearStart, circular: true });
 
 /* Operations that do not depend on which way rear points. Each takes the state S. */
 export const sharedLines = {

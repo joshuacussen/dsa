@@ -1,7 +1,25 @@
-/* Every structure the visualiser knows about, in navigation order. */
+/* Every structure the visualiser knows about, in navigation order.
+
+   Three levels: a structure (stack, queue) has implementations (array, circular, linear ...),
+   and an implementation has conventions (what a pointer points to, and so on).
+   Each implementation is a descriptor like the ones in stack.js and queue.js. */
 
 import { stack } from './stack.js';
 import { queue } from './queue.js';
+import { linearQueue } from './linear-queue.js';
 
-export const structures = { stack, queue };
+export const structures = {
+  stack: { id: 'stack', nav: 'Stack', defaultImpl: 'array', implementations: { array: stack } },
+  queue: { id: 'queue', nav: 'Queue', defaultImpl: 'circular', implementations: { linear: linearQueue, circular: queue } }
+};
 export const STRUCTURE_IDS = Object.keys(structures);
+
+/** The convention an implementation uses, given a function that reads settings by key. */
+export const conventionFor = (impl, get) =>
+  impl.convention ? impl.convention(get) : impl.conventions[get(impl.pointerKey)];
+
+/** Every implementation as a flat list, each tagged with its structure (used by the tests). */
+export function allImplementations() {
+  return STRUCTURE_IDS.flatMap((ds) =>
+    Object.values(structures[ds].implementations).map((impl) => ({ ds, key: `${ds}/${impl.id}`, impl })));
+}

@@ -12,8 +12,8 @@ import { StackView } from '../stack-view.js';
 export { OP_ORDER, OP_META };
 
 export const stack = {
-  id: 'stack',
-  nav: 'Stack',
+  id: 'array',
+  label: 'Array',
   title: 'Array-based stack',
   noun: 'stack',
   pointerKey: 'top',                 // which setting (and URL option) picks the convention

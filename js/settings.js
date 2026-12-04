@@ -1,8 +1,10 @@
 /* Settings come from the URL (which locks them) or from localStorage (which remembers them).
 
    ?ds=stack | queue              which data structure to show (hides the navigation)
+   ?impl=array | linear | circular  which implementation of it (hides the selector)
    ?top=last-item | next-free     which convention the stack's top pointer uses
    ?rear=last-item | next-free    which convention the queue's rear pointer uses
+   ?empty=keep | reset            linear queue: what happens to the pointers when it empties
    ?style=oop | procedural        how the code is written
    ?lang=python | ocr             which language the code is shown in
    ?code=off                      hide the code completely (no toggle)
@@ -22,7 +24,9 @@ const ALIASES = {
   last: 'last-item',
   lastitem: 'last-item',
   next: 'next-free',
-  nextfree: 'next-free'
+  nextfree: 'next-free',
+  continue: 'keep',
+  carryon: 'keep'
 };
 
 function read(key) {
@@ -42,6 +46,21 @@ function choice(key, values, fallback) {
   return { value: values.includes(stored) ? stored : fallback, locked: false };
 }
 
+/** The implementation of a structure: fixed by ?impl= if that names one of its implementations,
+ *  otherwise remembered per structure. */
+export function implementation(ds, ids, fallback) {
+  const raw = params.has('impl') ? params.get('impl').toLowerCase().trim() : null;
+  if (raw && ids.includes(raw)) return { value: raw, locked: true };
+  const stored = read('impl.' + ds);
+  return { value: ids.includes(stored) ? stored : fallback, locked: false };
+}
+export function updateImplementation(ds, value) {
+  write('impl.' + ds, value);
+}
+/** Whether the URL named an implementation (so a link can pick a structure by it alone). */
+export const urlImplementation = params.has('impl') ? params.get('impl').toLowerCase().trim() : null;
+export const urlHasDs = params.has('ds');
+
 const codeParam = params.has('code') ? params.get('code').toLowerCase().trim() : null;
 let code;
 if (codeParam === 'off') code = { value: false, locked: true };
@@ -52,6 +71,7 @@ export const settings = {
   ds: choice('ds', ['stack', 'queue'], 'stack'),
   top: choice('top', ['last-item', 'next-free'], 'last-item'),
   rear: choice('rear', ['last-item', 'next-free'], 'last-item'),
+  empty: choice('empty', ['keep', 'reset'], 'keep'),
   style: choice('style', ['oop', 'proc'], 'oop'),
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,

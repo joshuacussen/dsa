@@ -84,6 +84,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .box.live { background: var(--accent-soft); border: 2px solid var(--accent); }
 .box.pending { border-color: var(--accent); color: var(--accent); }
 .box.ghost { opacity: .4; color: var(--muted); }
+.box.wasted { color: var(--muted); opacity: .6; border-style: dashed; background: repeating-linear-gradient(135deg, transparent 0 5px, var(--border) 5px 7px); }
 .box.hl { outline: 3px solid var(--hl); outline-offset: 2px; }
 .box.enter { animation: drop .35s ease-out; }
 @keyframes drop { from { transform: translateY(-18px); opacity: 0; } to { transform: none; opacity: 1; } }

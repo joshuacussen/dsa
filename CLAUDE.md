@@ -16,7 +16,12 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 
 ## Current state
 
-Array-based **stack** and **circular queue**. Nav entries for Tree and Binary tree exist but are disabled.
+Array-based **stack**, **circular queue** and **linear queue**. Nav entries for Tree and Binary tree exist but are disabled.
+
+Three levels: a *structure* (stack, queue) has *implementations* (queue: linear, circular), and an
+implementation has *conventions*. The nav picks the structure, an Implementation selector picks the
+implementation (hidden when there is only one, or fixed by `?impl=`). Each implementation is a
+descriptor (`stack.js`, `queue.js`, `linear-queue.js`); `index.js` groups them.
 
 Variants, all rendered from the same data:
 
@@ -40,7 +45,7 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 - `index.html`, `css/style.css`
 - `js/main.js` — wires the UI together
 - `js/engine.js` — `Runner`: step, auto, or run-all over a generator
-- `js/structures/index.js` — registry. Each structure descriptor (`stack.js`, `queue.js`) carries its title, ops, conventions, `createView` and `vars(S)`; `main.js` is structure-agnostic
+- `js/structures/index.js` — registry: structure → implementations. Each implementation descriptor carries its title, ops, conventions, optional `options` and `convention(get)` (when several settings pick the convention), `createView` and `vars(S)`; `main.js` is structure-agnostic
 - `js/stack-view.js`, `js/queue-view.js` — draw slots; ask the convention for `slot(S, i) -> {kind, text}`
 - `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
 - `js/settings.js` — URL params (lock a setting) and localStorage (remember it)
@@ -53,12 +58,19 @@ returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 
 ## Next steps (Joshua's wishes)
 
-1. Trees and binary trees (insert, delete, pre/in/post-order traversal).
-2. Searching and sorting algorithm visualisers later, hence the repo name.
-3. Ideas not yet built: predict-then-reveal mode ("what will the stack look like after these
+1. Queue implementations still to build: linear **shuffle-down** (front fixed at 0, dequeue loops to
+   move items left; needs loop lines and a loop variable in listings), and **linked** queues:
+   head and tail pointers with object nodes (`node.next`), and an array-based linked list with a
+   free list (A Level). Only the good linked design for now (no head-only version). Linked stacks
+   too. A linked view needs nodes and arrows. Joshua says linked lists are A Level only.
+   Possible extra circular variants (spare slot, or front + length with no rear) only if wanted;
+   he teaches the length attribute (see below).
+2. Trees and binary trees (insert, delete, pre/in/post-order traversal).
+3. Searching and sorting algorithm visualisers later, hence the repo name.
+4. Ideas not yet built: predict-then-reveal mode ("what will the stack look like after these
    operations?"), linked-list-based variants, per-structure drawing in a separate view file.
-4. Views share an informal interface (`build(size)`, `render(S, convention, hl)`); trees will need a different one.
-5. Queue is drawn as a row, not a ring; a ring view would suit the circular idea.
+5. Views share an informal interface (`build(size)`, `render(S, convention, hl)`); trees will need a different one.
+6. Queue is drawn as a row, not a ring; a ring view would suit the circular idea.
 
 ## Testing
 
@@ -70,7 +82,10 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 
 - **Run `npm run stamp` after editing any file under `js/` or `css/`.** It rewrites the import map and `?v=` hashes in `index.html` (cache busting for GitHub Pages' ~10 minute cache). `npm test` fails if it is stale. Never edit that block by hand.
 
-- Queue state keeps a `live` array (drawing aid) so slots turn live/ghost at the right step; queue `length` distinguishes full from empty. OCR uses `MOD`, Python `%`.
+- Circular queue: Joshua teaches tracking the number of items in a `length` attribute, so that is the full/empty method used. He mentioned tracking "the size as an attribute" (naming of count vs capacity still to confirm; `size` currently means capacity everywhere).
+- Linear queue has no `length`: empty is `rear < front` (last-item) or `front == rear` (next-free); full is rear at the end of the array even when slots behind `front` are free (drawn hatched, kind `wasted`). `empty=reset` puts both pointers back to the start when the queue empties.
+- Operations call each other as step-through frames (`call()` in `structures/call.js`): pop, peek and dequeue call `is_empty()`, push and enqueue call `is_full()`; the callee's listing shows in a panel under the code.
+- Circular queue state keeps a `live` array (drawing aid) so slots turn live/ghost at the right step; queue `length` distinguishes full from empty. OCR uses `MOD`, Python `%`.
 - The code card is `hidden` but its listing is still in the DOM when code is off.
 
 - GitHub Pages must be enabled manually (Settings → Pages → `main`, root).

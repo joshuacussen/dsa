@@ -1,10 +1,11 @@
 /* Logic tests: no browser. Each operation's generator is run against a plain-array model of
-   the structure, for every convention, with random operation sequences. Also checks that
-   every line a generator highlights exists in the listing for every language and style. */
+   the structure, for every implementation and convention, with random operation sequences.
+   Also checks that every line a generator highlights exists in the listing for every language
+   and style, and that operations call isEmpty() and isFull() as frames. */
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { structures } from '../js/structures/index.js';
+import { structures, allImplementations } from '../js/structures/index.js';
 import { listing } from '../js/code-view.js';
 
 function run(op, S, arg) {
@@ -23,77 +24,91 @@ function rng(seed) {
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 }
 
-/* Reference models: the obvious JS array version of each structure. */
-const models = {
-  stack: {
-    add: (m, v, cap) => (m.length >= cap ? false : (m.push(v), true)),
-    take: (m) => m.pop(),
-    look: (m) => m[m.length - 1],
-    ops: { add: 'push', take: 'pop' }
-  },
-  queue: {
-    add: (m, v, cap) => (m.length >= cap ? false : (m.push(v), true)),
-    take: (m) => m.shift(),
-    look: (m) => m[0],
-    ops: { add: 'enqueue', take: 'dequeue' }
-  }
-};
+const names = (impl) => (impl.noun === 'stack'
+  ? { add: 'push', take: 'pop' }
+  : { add: 'enqueue', take: 'dequeue' });
 
-for (const [sid, st] of Object.entries(structures)) {
-  const model = models[sid];
-  for (const [cid, conv] of Object.entries(st.conventions)) {
-    test(`${sid} (${cid}) matches a reference model over random operations`, () => {
+/* Reference models: the obvious JS array version of each structure. The linear queue is the odd
+   one out: it can only use each slot once (until its pointers reset), so it also counts the
+   slots used so far. */
+function model(impl, conventionId) {
+  const m = [];
+  const linear = impl.id === 'linear';
+  const resets = conventionId.endsWith('/reset');
+  let used = 0;
+  return {
+    items: m,
+    add(v, cap) {
+      if (linear ? used >= cap : m.length >= cap) return false;
+      m.push(v); used++;
+      return true;
+    },
+    take() {
+      const v = impl.noun === 'stack' ? m.pop() : m.shift();
+      if (linear && resets && v !== undefined && m.length === 0) used = 0;
+      return v;
+    },
+    look() { return impl.noun === 'stack' ? m[m.length - 1] : m[0]; },
+    full(cap) { return linear ? used >= cap : m.length >= cap; }
+  };
+}
+
+for (const { key, impl } of allImplementations()) {
+  const n = names(impl);
+  for (const [cid, conv] of Object.entries(impl.conventions)) {
+    test(`${key} (${cid}) matches a reference model over random operations`, () => {
       for (const size of [3, 4, 6, 8]) {
         const next = rng(size * 7919);
         const S = conv.init(size);
-        const m = [];
-        for (let n = 0; n < 400; n++) {
+        const ref = model(impl, cid);
+        for (let step = 0; step < 400; step++) {
           const r = next();
           if (r < 0.4) {
             const v = String(Math.floor(next() * 99) + 1);
-            const ok = model.add(m, v, size);
-            const { result } = run(conv.ops[model.ops.add], S, v);
-            assert.equal(!result.error, ok, `${model.ops.add} ${v}, size ${size}, step ${n}`);
+            const ok = ref.add(v, size);
+            const { result } = run(conv.ops[n.add], S, v);
+            assert.equal(!result.error, ok, `${n.add} ${v}, size ${size}, step ${step}`);
           } else if (r < 0.7) {
-            const expected = model.take(m);
-            const { result } = run(conv.ops[model.ops.take], S);
+            const expected = ref.take();
+            const { result } = run(conv.ops[n.take], S);
             if (expected === undefined) assert.ok(result.error, 'removing from empty should error');
             else assert.equal(result.ret, expected);
           } else if (r < 0.85) {
             const { result } = run(conv.ops.peek, S);
-            const expected = model.look(m);
+            const expected = ref.look();
             if (expected === undefined) assert.ok(result.error);
             else assert.equal(result.ret, expected);
           } else if (r < 0.93) {
-            assert.equal(run(conv.ops.isEmpty, S).result.ret, m.length === 0);
+            assert.equal(run(conv.ops.isEmpty, S).result.ret, ref.items.length === 0);
           } else {
-            assert.equal(run(conv.ops.isFull, S).result.ret, m.length === size);
+            assert.equal(run(conv.ops.isFull, S).result.ret, ref.full(size));
           }
           // After every complete operation the drawn live slots must equal the model.
           const live = [];
           for (let i = 0; i < size; i++) if (conv.slot(S, i).kind === 'live') live.push(S.items[i]);
-          assert.deepEqual(live.sort(), [...m].sort(), `live slots after step ${n}`);
+          assert.deepEqual([...live].sort(), [...ref.items].sort(), `live slots after step ${step}`);
         }
       }
     });
 
-    test(`${sid} (${cid}) highlights only lines that exist, in every language and style`, () => {
+    test(`${key} (${cid}) highlights only lines that exist, in every language and style`, () => {
       for (const lang of ['py', 'ocr']) {
         for (const style of ['oop', 'proc']) {
-          for (const [key, op] of Object.entries(conv.ops)) {
-            const ids = new Set(listing(op, lang, style).map((l) => l.id));
-            // Fill the structure so that every branch (including errors) is exercised.
+          for (const [op, def] of Object.entries(conv.ops)) {
+            const ids = new Set(listing(def, lang, style).map((l) => l.id));
             for (const fill of [0, 2, 5]) {
               const S = conv.init(5);
-              for (let i = 0; i < fill; i++) run(conv.ops[st.valueOp], S, String(i + 1));
+              for (let i = 0; i < fill; i++) run(conv.ops[impl.valueOp], S, String(i + 1));
               for (const extra of [0, 1, 2, 3]) {
                 const S2 = structuredClone(S);
-                for (let i = 0; i < extra; i++) run(conv.ops[st.valueOp], S2, 'x');
-                for (const s of run(op, S2, 'v').steps) {
+                for (let i = 0; i < extra; i++) run(conv.ops[impl.valueOp], S2, 'x');
+                // Take everything out of some of them, so the "queue becomes empty" paths run too.
+                if (extra === 3) for (let i = 0; i < 8; i++) run(conv.ops[n.take], S2);
+                for (const s of run(def, S2, 'v').steps) {
                   // A step inside a called operation highlights a line of the callee's listing.
                   const known = s.frame ? new Set(listing(conv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
-                  assert.ok(known.has(s.line), `${sid}/${cid}/${key}/${lang}/${style}: no line "${s.line}"`);
-                  if (s.frame) assert.ok(ids.has(s.from), `${key} has no calling line "${s.from}"`);
+                  assert.ok(known.has(s.line), `${key}/${cid}/${op}/${lang}/${style}: no line "${s.line}"`);
+                  if (s.frame) assert.ok(ids.has(s.from), `${op} has no calling line "${s.from}"`);
                 }
               }
             }
@@ -104,20 +119,22 @@ for (const [sid, st] of Object.entries(structures)) {
   }
 }
 
+const circular = structures.queue.implementations.circular;
+const linear = structures.queue.implementations.linear;
+
 test('queue conventions differ only in the order enqueue does its steps', () => {
-  const orders = {};
-  for (const [cid, conv] of Object.entries(structures.queue.conventions)) {
-    orders[cid] = run(conv.ops.enqueue, conv.init(4), '7').steps
-      .filter((s) => !s.frame)                       // ignore steps inside the isFull() call
-      .map((s) => s.line)
-      .filter((l, i, all) => l !== all[i - 1]);      // the 'if' line is visited before and after the call
-  }
-  assert.deepEqual(orders['last-item'], ['def', 'if', 'rear', 'set', 'inc']);
-  assert.deepEqual(orders['next-free'], ['def', 'if', 'set', 'rear', 'inc']);
+  const caller = (conv) => run(conv.ops.enqueue, conv.init(4), '7').steps
+    .filter((s) => !s.frame)                           // ignore steps inside the isFull() call
+    .map((s) => s.line)
+    .filter((l, i, all) => l !== all[i - 1]);          // the 'if' line is visited before and after the call
+  assert.deepEqual(caller(circular.conventions['last-item']), ['def', 'if', 'rear', 'set', 'inc']);
+  assert.deepEqual(caller(circular.conventions['next-free']), ['def', 'if', 'set', 'rear', 'inc']);
+  assert.deepEqual(caller(linear.conventions['last-item/keep']), ['def', 'if', 'rear', 'set']);
+  assert.deepEqual(caller(linear.conventions['next-free/keep']), ['def', 'if', 'set', 'rear']);
 });
 
-test('queue wraps round: the pointer after the last slot is 0', () => {
-  for (const conv of Object.values(structures.queue.conventions)) {
+test('circular queue wraps round: the pointer after the last slot is 0', () => {
+  for (const conv of Object.values(circular.conventions)) {
     const S = conv.init(3);
     ['a', 'b', 'c'].forEach((v) => run(conv.ops.enqueue, S, v));
     run(conv.ops.dequeue, S);
@@ -129,8 +146,8 @@ test('queue wraps round: the pointer after the last slot is 0', () => {
   }
 });
 
-test('queue can be completely full and completely empty without confusion', () => {
-  for (const conv of Object.values(structures.queue.conventions)) {
+test('circular queue can be completely full and completely empty without confusion', () => {
+  for (const conv of Object.values(circular.conventions)) {
     const S = conv.init(3);
     for (const v of ['a', 'b', 'c']) run(conv.ops.enqueue, S, v);
     assert.equal(run(conv.ops.isFull, S).result.ret, true);
@@ -141,35 +158,93 @@ test('queue can be completely full and completely empty without confusion', () =
   }
 });
 
+test('circular queue keeps a length attribute and the linear queue does not', () => {
+  assert.ok('length' in circular.conventions['last-item'].init(4));
+  assert.ok(!('length' in linear.conventions['last-item/keep'].init(4)));
+});
+
+test('linear queue wastes the slots behind front: it is "full" with free slots at the start', () => {
+  for (const pointer of ['last-item', 'next-free']) {
+    const conv = linear.conventions[`${pointer}/keep`];
+    const S = conv.init(3);
+    for (const v of ['a', 'b', 'c']) run(conv.ops.enqueue, S, v);
+    run(conv.ops.dequeue, S);
+    run(conv.ops.dequeue, S);                             // only c is left, but slots 0 and 1 are behind front
+    assert.equal(run(conv.ops.isFull, S).result.ret, true, `${pointer}: full though two slots are free`);
+    assert.ok(run(conv.ops.enqueue, S, 'd').result.error, `${pointer}: cannot add`);
+    assert.equal(conv.slot(S, 0).kind, 'wasted');
+    assert.equal(conv.slot(S, 1).kind, 'wasted');
+    assert.equal(conv.slot(S, 2).kind, 'live');
+    // Even once it is completely empty the queue stays unusable
+    run(conv.ops.dequeue, S);
+    assert.equal(run(conv.ops.isEmpty, S).result.ret, true);
+    assert.equal(run(conv.ops.isFull, S).result.ret, true);
+  }
+});
+
+test('linear queue that resets its pointers when it empties can be used again', () => {
+  for (const pointer of ['last-item', 'next-free']) {
+    const conv = linear.conventions[`${pointer}/reset`];
+    const S = conv.init(3);
+    for (const v of ['a', 'b', 'c']) run(conv.ops.enqueue, S, v);
+    run(conv.ops.dequeue, S);
+    run(conv.ops.dequeue, S);
+    assert.equal(S.front, 2, 'not reset while c is still waiting');
+    run(conv.ops.dequeue, S);                             // now empty
+    assert.equal(S.front, 0);
+    assert.equal(S.rear, pointer === 'last-item' ? -1 : 0);
+    assert.equal(run(conv.ops.isFull, S).result.ret, false);
+    assert.ok(!run(conv.ops.enqueue, S, 'd').result.error);
+    assert.equal(S.items[0], 'd');
+  }
+});
+
+test('linear queue never shows an inconsistent picture part way through an operation', () => {
+  for (const [cid, conv] of Object.entries(linear.conventions)) {
+    const S = conv.init(4);
+    const liveCount = () => [0, 1, 2, 3].filter((i) => conv.slot(S, i).kind === 'live').length;
+    for (const v of ['a', 'b']) run(conv.ops.enqueue, S, v);
+    const g = conv.ops.dequeue.gen(S, {});
+    let before = liveCount();
+    for (let r = g.next(); !r.done; r = g.next()) {
+      const now = liveCount();
+      assert.ok(now <= before, `${cid}: live slots never increase during dequeue`);
+      before = now;
+    }
+  }
+});
+
 test('hidden-code outcome messages do not mention the implementation', () => {
   const leaks = /items\[|front =|rear =|top =|%|\bMOD\b|\bself\b/;
-  for (const st of Object.values(structures)) {
-    for (const conv of Object.values(st.conventions)) {
+  for (const { impl } of allImplementations()) {
+    for (const conv of Object.values(impl.conventions)) {
       const S = conv.init(3);
       const outcomes = [];
-      for (let i = 0; i < 5; i++) outcomes.push(run(conv.ops[st.valueOp], S, String(i)).result.msg);
-      for (const k of st.opOrder) outcomes.push(run(conv.ops[k], S, '9').result.msg);
+      for (let i = 0; i < 5; i++) outcomes.push(run(conv.ops[impl.valueOp], S, String(i)).result.msg);
+      for (const k of impl.opOrder) outcomes.push(run(conv.ops[k], S, '9').result.msg);
       for (const m of outcomes) assert.ok(!leaks.test(m), `leaky outcome message: ${m}`);
     }
   }
 });
 
 test('removing and peeking call isEmpty() as a step-through frame', () => {
-  for (const [sid, st] of Object.entries(structures)) {
-    const take = sid === 'stack' ? 'pop' : 'dequeue';
-    for (const conv of Object.values(st.conventions)) {
-      for (const key of [take, 'peek']) {
+  for (const { key, impl } of allImplementations()) {
+    const n = names(impl);
+    for (const conv of Object.values(impl.conventions)) {
+      for (const k of [n.take, 'peek']) {
         for (const fill of [0, 2]) {
           const S = conv.init(4);
-          for (let i = 0; i < fill; i++) run(conv.ops[st.valueOp], S, String(i));
-          const { steps, result } = run(conv.ops[key], S);
+          for (let i = 0; i < fill; i++) run(conv.ops[impl.valueOp], S, String(i));
+          const { steps, result } = run(conv.ops[k], S);
           const framed = steps.filter((s) => s.frame);
-          assert.ok(framed.length >= 2, `${sid}/${key}: callee steps are shown`);
-          assert.ok(framed.every((s) => s.frame === 'isEmpty' && s.from === 'if'));
-          // The call sits between two visits to the calling line, and the check follows it.
+          assert.ok(framed.length >= 2, `${key}/${k}: callee steps are shown`);
+          assert.ok(framed.every((s) => s.frame === 'isEmpty' && ['if', 'if2'].includes(s.from)));
+          // The first call sits between two visits to the calling line, and the check follows it.
           const first = steps.findIndex((s) => s.frame);
+          let end = first;
+          while (steps[end] && steps[end].frame) end++;
           assert.equal(steps[first - 1].line, 'if');
-          assert.equal(steps[first + framed.length].line, 'if');
+          assert.equal(steps[end].line, 'if');
           assert.equal(Boolean(result.error), fill === 0);
         }
       }
@@ -179,25 +254,25 @@ test('removing and peeking call isEmpty() as a step-through frame', () => {
 
 test('the listings for removing and peeking contain a call to is_empty', () => {
   const text = (op, lang, style) => listing(op, lang, style).map((l) => l.text).join('\n');
-  for (const [sid, st] of Object.entries(structures)) {
-    const conv = Object.values(st.conventions)[0];
-    for (const key of [sid === 'stack' ? 'pop' : 'dequeue', 'peek']) {
-      assert.match(text(conv.ops[key], 'py', 'oop'), /if self\.is_empty\(\):/);
-      assert.match(text(conv.ops[key], 'py', 'proc'), /if is_empty\(\):/);
-      assert.match(text(conv.ops[key], 'ocr', 'oop'), /if isEmpty\(\) then/);
+  for (const { impl } of allImplementations()) {
+    const conv = Object.values(impl.conventions)[0];
+    for (const k of [names(impl).take, 'peek']) {
+      assert.match(text(conv.ops[k], 'py', 'oop'), /if self\.is_empty\(\):/);
+      assert.match(text(conv.ops[k], 'py', 'proc'), /if is_empty\(\):/);
+      assert.match(text(conv.ops[k], 'ocr', 'oop'), /if isEmpty\(\) then/);
     }
   }
 });
 
 test('pushing and enqueuing call isFull() as a step-through frame', () => {
-  for (const st of Object.values(structures)) {
-    for (const conv of Object.values(st.conventions)) {
+  for (const { impl } of allImplementations()) {
+    for (const conv of Object.values(impl.conventions)) {
       for (const fill of [0, 4]) {                       // not full, then full (size 4)
         const S = conv.init(4);
-        for (let i = 0; i < fill; i++) run(conv.ops[st.valueOp], S, String(i));
-        const { steps, result } = run(conv.ops[st.valueOp], S, 'v');
+        for (let i = 0; i < fill; i++) run(conv.ops[impl.valueOp], S, String(i));
+        const { steps, result } = run(conv.ops[impl.valueOp], S, 'v');
         const framed = steps.filter((s) => s.frame);
-        assert.ok(framed.length >= 2, `${st.valueOp}: callee steps are shown`);
+        assert.ok(framed.length >= 2, `${impl.valueOp}: callee steps are shown`);
         assert.ok(framed.every((s) => s.frame === 'isFull' && s.from === 'if'));
         const first = steps.findIndex((s) => s.frame);
         assert.equal(steps[first - 1].line, 'if');
@@ -210,9 +285,9 @@ test('pushing and enqueuing call isFull() as a step-through frame', () => {
 
 test('the listings for pushing and enqueuing contain a call to is_full', () => {
   const text = (op, lang, style) => listing(op, lang, style).map((l) => l.text).join('\n');
-  for (const st of Object.values(structures)) {
-    for (const conv of Object.values(st.conventions)) {
-      const op = conv.ops[st.valueOp];
+  for (const { impl } of allImplementations()) {
+    for (const conv of Object.values(impl.conventions)) {
+      const op = conv.ops[impl.valueOp];
       assert.match(text(op, 'py', 'oop'), /if self\.is_full\(\):/);
       assert.match(text(op, 'py', 'proc'), /if is_full\(\):/);
       assert.match(text(op, 'ocr', 'oop'), /if isFull\(\) then/);
