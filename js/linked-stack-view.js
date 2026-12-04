@@ -15,12 +15,14 @@ export class LinkedStackView {
     stage.innerHTML = '<div class="floor"></div>';
     this.note = stage.querySelector('.floor');
     this.stage = new SvgStage(stage);
+    this.prev = null;           // where things were drawn last time, to animate from
     stage.insertBefore(this.stage.svg, this.note);
   }
 
-  build() { this.stage.clear(); }
+  build() { this.stage.clear(); this.prev = null; }
 
-  render(S, convention, hl) {
+  /** opts.animate is a duration in milliseconds: move what changed from where it was to where it is now. */
+  render(S, convention, hl, opts = {}) {
     const g = this.stage;
     g.clear();
 
@@ -34,6 +36,9 @@ export class LinkedStackView {
     chain.forEach((id, i) => pos.set(id, { x: x0 + i * (NODE_W + GAP), y: 0 }));
     loose.forEach((id, i) => pos.set(id, { x: x0 + i * (NODE_W + GAP), y: ROW }));
 
+    const nodes = new Map();      // id -> { el, x, y }       what to move, and where it ends up
+    const arrows = new Map();     // key -> { el, x1, y1, x2, y2 }
+
     // head pointer
     g.text(HEAD_W / 2, -18, 'head', 'lbl');
     g.rect(0, 0, HEAD_W, H, 'cell ptrcell');
@@ -41,7 +46,8 @@ export class LinkedStackView {
     else {
       const p = pos.get(S.head);
       g.rect(HEAD_W / 2 - 4, H / 2 - 4, 8, 8, 'dot');
-      g.arrow(HEAD_W / 2, H / 2, p.x - 2, p.y + H / 2, 'ptr');
+      const a = { x1: HEAD_W / 2, y1: H / 2, x2: p.x - 2, y2: p.y + H / 2 };
+      arrows.set('head', { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
     }
 
     for (const id of [...chain, ...loose]) {
@@ -60,12 +66,52 @@ export class LinkedStackView {
         add(g.rect(nx - 4, y + H / 2 - 4, 8, 8, 'dot'));
         const t = pos.get(n.next);
         if (t) {
-          if (t.y === y) add(g.arrow(nx, y + H / 2, t.x - 2, t.y + H / 2, 'ptr'));
-          else add(g.arrow(nx, y + H / 2, t.x + NODE_W / 2, t.y + H + 2, "ptr"));
+          const a = t.y === y
+            ? { x1: nx, y1: y + H / 2, x2: t.x - 2, y2: t.y + H / 2 }
+            : { x1: nx, y1: y + H / 2, x2: t.x + NODE_W / 2, y2: t.y + H + 2 };
+          arrows.set('n' + id, { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
         }
       }
+      nodes.set(id, { el: grp, x, y });
     }
-    g.fit({ minWidth: 560, minHeight: loose.length ? 0 : H + 36 });
+
+    const box = g.fit({ minWidth: 560, minHeight: ROW + H + 36, defer: true });
+    const prev = this.prev;
+    this.prev = { nodes: new Map([...nodes].map(([id, n]) => [id, { x: n.x, y: n.y }])), arrows: new Map([...arrows].map(([k, a]) => [k, { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 }])) };
     this.note.textContent = S.head === null ? 'head is empty (no nodes)' : '';
+
+    if (!opts.animate || !prev || !g.view) { g.setView(box); return; }
+
+    // Animate: a node or arrow that was there glides from its old place; a new one fades in.
+    const from = g.view;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const moves = [];
+    for (const [id, n] of nodes) {
+      const p = prev.nodes.get(id);
+      if (!p) moves.push((t) => { n.el.style.opacity = String(t); });
+      else if (p.x !== n.x || p.y !== n.y) moves.push((t) => n.el.setAttribute('transform', `translate(${(p.x - n.x) * (1 - t)} ${(p.y - n.y) * (1 - t)})`));
+    }
+    for (const [k, a] of arrows) {
+      const p = prev.arrows.get(k);
+      if (!p) moves.push((t) => { a.el.style.opacity = String(t); });
+      else if (p.x1 !== a.x1 || p.y1 !== a.y1 || p.x2 !== a.x2 || p.y2 !== a.y2) {
+        moves.push((t) => {
+          a.el.setAttribute('x1', lerp(p.x1, a.x1, t)); a.el.setAttribute('y1', lerp(p.y1, a.y1, t));
+          a.el.setAttribute('x2', lerp(p.x2, a.x2, t)); a.el.setAttribute('y2', lerp(p.y2, a.y2, t));
+        });
+      }
+    }
+    const finish = () => {
+      for (const n of nodes.values()) { n.el.removeAttribute('transform'); n.el.style.opacity = ''; }
+      for (const a of arrows.values()) {
+        a.el.style.opacity = '';
+        a.el.setAttribute('x1', a.x1); a.el.setAttribute('y1', a.y1); a.el.setAttribute('x2', a.x2); a.el.setAttribute('y2', a.y2);
+      }
+      g.setView(box);
+    };
+    g.tween(opts.animate, (t) => {
+      for (const m of moves) m(t);
+      g.setView({ x: lerp(from.x, box.x, t), y: lerp(from.y, box.y, t), w: lerp(from.w, box.w, t), h: lerp(from.h, box.h, t) });
+    }, finish);
   }
 }

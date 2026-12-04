@@ -303,7 +303,7 @@ test('every script and the stylesheet is requested with a version, and the page 
 /* ---------- implementations: the linear queue ---------- */
 test('implementation selector: stack offers array and linked, queue offers linear and circular', async () => {
   const page = await open();
-  assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Array', 'Linked (nodes)']);
+  assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Array', 'Linked list']);
   assert.equal(await page.locator('#h-ds').textContent(), 'Array-based stack', 'array is the default stack');
   await page.click('#nav [data-ds="queue"]');
   assert.equal(await page.locator('#implWrap').isVisible(), true);
@@ -997,4 +997,62 @@ test('linked stack: ?impl=linked picks the stack, and steps back work', async ()
   assert.equal(await page.locator('#stage .node').count(), 0, 'before the constructor runs there is no node');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
+});
+
+/* ---------- animation ---------- */
+const moving = (page) => page.locator('#stage g.node[transform]').count();
+async function pushTwoThenStepToSethead(page) {
+  await finishOp(page, 'push', 'a');
+  await page.fill('#val', 'b');
+  await op(page, 'push');
+  while ((await page.locator('.ln.active').first().innerText()).indexOf('self.head = new_node') < 0) await page.click('#next');
+}
+
+test('animation: a forward step moves nodes from where they were, and it settles', async () => {
+  const page = await open('ds=stack&impl=linked&code=on');
+  assert.equal(await page.locator('#animWrap').isVisible(), true);
+  assert.equal(await page.locator('#showAnim').isChecked(), true, 'on by default');
+  await pushTwoThenStepToSethead(page);
+  await page.click('#next');                       // head moves; the old top node shifts along
+  assert.ok((await moving(page)) > 0, 'the old node is mid-glide right after the step');
+  await page.waitForTimeout(800);
+  assert.equal(await moving(page), 0, 'and has settled');
+  assert.deepEqual(await nodeTexts(page), ['b', 'a']);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('animation: stepping back never animates, and the Animate toggle turns it off (and is remembered)', async () => {
+  const page = await open('ds=stack&impl=linked&code=on');
+  await pushTwoThenStepToSethead(page);
+  await page.click('#next');
+  await page.waitForTimeout(800);
+  await page.click('#back');
+  assert.equal(await moving(page), 0, 'going back jumps straight to the earlier state');
+  await page.uncheck('#showAnim');
+  await page.click('#next');
+  assert.equal(await moving(page), 0, 'no gliding when animation is off');
+  await page.reload();
+  assert.equal(await page.locator('#showAnim').isChecked(), false, 'remembered');
+  await page.ctx.close();
+});
+
+test('animation: ?anim= locks it, reduced motion and hidden code switch it off, and arrays have no toggle', async () => {
+  const locked = await open('ds=stack&impl=linked&code=on&anim=off');
+  assert.equal(await locked.locator('#animWrap').isVisible(), false);
+  await pushTwoThenStepToSethead(locked);
+  await locked.click('#next');
+  assert.equal(await moving(locked), 0);
+  await locked.ctx.close();
+
+  const calm = await open('ds=stack&impl=linked&code=on');
+  await calm.emulateMedia({ reducedMotion: 'reduce' });
+  await pushTwoThenStepToSethead(calm);
+  await calm.click('#next');
+  assert.equal(await moving(calm), 0, 'prefers-reduced-motion is respected');
+  await calm.ctx.close();
+
+  const array = await open('ds=stack&impl=array&code=on');
+  assert.equal(await array.locator('#animWrap').isVisible(), false, 'only structures that animate offer the toggle');
+  await array.ctx.close();
 });

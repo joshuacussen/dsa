@@ -182,10 +182,11 @@ const convention = {
 
 export const linkedStack = {
   id: 'linked',
-  label: 'Linked (nodes)',
+  label: 'Linked list',
   title: 'Linked stack',
   noun: 'stack',
   pointerKey: null,                  // no pointer convention to choose
+  animates: true,                    // its view can animate changes (the Animate setting)
   noSize: true,                      // no maximum size
   bounded: false,                    // so no isFull()
   clearLabel: 'Clear stack',

@@ -30,6 +30,8 @@ let S = null;               // the structure's state
 let L = {};                 // local variables of the running operation
 let viewOp = 'push';        // which listing the code panel shows
 let curLine = null, curMsg = '', curErr = false, curHl = null;
+let animNext = false;                  // the next render() is a forward step, so it may animate
+let jumping = false;                   // true while recreating a position (step back, redo), which never animates
 let curFrame = null, curFrom = null, curArgs = [];   // set while one operation is running another (pop calling isEmpty)
 let curLines = [];                     // the listing shown in the main code panel
 let hasResult = false, resultVal = null;
@@ -142,7 +144,12 @@ function stackFrames() {
 /* ---------- rendering ---------- */
 function render() {
   const showCode = settings.code.value;
-  view.render(S, conv(), showCode ? curHl : null);
+  // Animate only a forward step, and not for people who have asked their system for less motion.
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animate = animNext && !jumping && showCode && settings.anim.value && !calm && runner.delay > 0
+    ? Math.round(Math.min(450, runner.delay * 0.7)) : 0;
+  animNext = false;
+  view.render(S, conv(), showCode ? curHl : null, { animate });
 
   const msg = $('#msg');
   msg.textContent = intro ? (showCode ? INTRO_CODE : introPlay()) : curMsg;
@@ -182,6 +189,8 @@ function applyVisibility() {
   $('#stepCard').hidden = !showCode;
   $('#watchCard').hidden = !settings.vars;
   $('#stackCard').hidden = !settings.stack.value;
+  $('#animWrap').hidden = settings.anim.locked || !struct.animates || !showCode;
+  $('#showAnim').checked = settings.anim.value;
   $('#showStackWrap').hidden = settings.stack.locked || !showCode;
   $('#showStack').checked = settings.stack.value;
   $('#grid').classList.toggle('no-code', !showCode);
@@ -264,19 +273,23 @@ function setMode(mode) {
 /** Show step number p (1 is the first line; one past the last step is "finished") of operation i. */
 function goTo(i, p) {
   setMode('step');                          // going back means the person is in control
+  jumping = true;
   at = i;
   launch(tl[i]);
   for (let n = 1; n < p; n++) runner.advance(true);
   if (p > 1) lastSnap = snapshot();         // so only the last step's changes are highlighted
   runner.advance();
+  jumping = false;
 }
 
 /** Show operation i as finished. */
 function goToEnd(i) {
   setMode('step');
+  jumping = true;
   at = i;
   launch(tl[i]);
   runner.runAll();
+  jumping = false;
 }
 
 function showInitial() {
@@ -289,7 +302,9 @@ function showInitial() {
   intro = true;
   lastSnap = snapshot(); changed = new Map();
   buildCode();
+  jumping = true;
   render();
+  jumping = false;
 }
 
 function stepBack() {
@@ -318,6 +333,7 @@ runner.onStep = (st) => {
   curErr = !!st.error;
   noteChanges();
   if (st.error) shake();
+  animNext = true;
   render();
 };
 
@@ -328,6 +344,7 @@ runner.onFinish = (v) => {
   if ('ret' in v) { hasResult = true; resultVal = v.ret; }
   noteChanges();
   if (v.error) shake();
+  animNext = true;
   render();
 };
 
@@ -369,6 +386,8 @@ $('#impl').addEventListener('change', (e) => {
   setStructure(group.id, e.target.value);
 });
 $('#size').addEventListener('change', (e) => { size = Number(e.target.value); resetState(); });
+
+$('#showAnim').addEventListener('change', (e) => update('anim', e.target.checked));
 
 $('#showStack').addEventListener('change', (e) => {
   update('stack', e.target.checked);

@@ -34,6 +34,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | `?lang=python` or `?lang=ocr` (`erl` also works) | Which language the code is shown in |
 | `?code=off` | Hide the code completely (no toggle) |
 | `?code=on` | Show the code at first (toggle still available) |
+| `?anim=on` or `off` | Animate changes in the linked drawings (hides its toggle) |
 | `?stack=on` or `off` | Show or hide the call stack card (hides its toggle) |
 | `?codesize=s`, `m`, `l` or `xl` | Size of the code and watch window text (hides the Code size control) |
 | `?zoom=100`, `125` or `150` | Text and drawing size, for projecting (hides the zoom control) |
