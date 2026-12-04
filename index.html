@@ -25,7 +25,7 @@
     </nav>
     <div class="actions">
       <label class="small" id="showCodeWrap"><input type="checkbox" id="showCode"> Show code</label>
-      <button class="btn" id="theme" type="button">Light / dark</button>
+      <label class="small switch"><input type="checkbox" id="theme" role="switch"> Dark mode</label>
     </div>
   </header>
 
@@ -81,6 +81,10 @@
       </div>
       <div class="tabs" id="tabs" role="group" aria-label="Operation"></div>
       <div class="code" id="code"></div>
+      <div class="callbox" id="callBox" hidden>
+        <h3 id="callTitle"></h3>
+        <div class="code" id="callCode"></div>
+      </div>
       <p class="hint">The highlighted line is the one about to run. Press the right arrow key to step forward.</p>
     </section>
   </div>

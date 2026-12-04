@@ -18,6 +18,8 @@ let S = null;               // the structure's state
 let L = {};                 // local variables of the running operation
 let viewOp = 'push';        // which listing the code panel shows
 let curLine = null, curMsg = '', curErr = false, curHl = null;
+let curFrame = null, curFrom = null;   // set while one operation is running another (pop calling isEmpty)
+let curLines = [];                     // the listing shown in the main code panel
 let hasResult = false, resultVal = null;
 let intro = true;
 
@@ -31,6 +33,7 @@ function buildCode() {
   const lines = viewOp === 'setup'
     ? c.setup(lang(), style(), size)
     : listing(c.ops[viewOp], lang(), style());
+  curLines = lines;
   renderListing($('#code'), lines, lang());
 
   const tabs = $('#tabs');
@@ -68,7 +71,17 @@ function render() {
   if (showCode) Object.keys(L).forEach((k) => add(k + ' = ' + formatValue(L[k], lang())));
   if (hasResult) add('returned: ' + formatValue(resultVal, lang()), 'ret');
 
-  setActive($('#code'), showCode ? curLine : null);
+  const inCall = showCode && curFrame !== null;
+  setActive($('#code'), showCode && !inCall ? curLine : null);
+  setActive($('#code'), inCall ? curFrom : null, 'calling');
+  $('#callBox').hidden = !inCall;
+  if (!inCall) $('#callCode').innerHTML = '';
+  if (inCall) {
+    const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
+    $('#callTitle').textContent = `${struct.opMeta[curFrame].name[lang()]}() called from line ${fromNo}`;
+    renderListing($('#callCode'), listing(conv().ops[curFrame], lang(), style()), lang());
+    setActive($('#callCode'), curLine);
+  }
 
   const running = runner.running;
   $$('[data-op]').forEach((b) => (b.disabled = running));
@@ -101,6 +114,7 @@ function resetState() {
   L = {};
   hasResult = false; resultVal = null;
   curLine = null; curHl = null; curErr = false; curMsg = '';
+  curFrame = null; curFrom = null;
   intro = true;
   view.build(size);
   buildCode();
@@ -125,7 +139,7 @@ function startOp(key) {
     $('#val').value = '';
   }
   L = {}; hasResult = false; resultVal = null;
-  curHl = null; curErr = false; curLine = null; intro = false;
+  curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; intro = false;
   runner.start(conv().ops[key].gen(S, L, arg));
   if (!settings.code.value) {
     runner.runAll();            // code hidden: show only the outcome
@@ -137,6 +151,8 @@ function startOp(key) {
 
 runner.onStep = (st) => {
   curLine = st.line;
+  curFrame = st.frame || null;
+  curFrom = st.from || null;
   curMsg = st.msg;
   curHl = st.hl === undefined ? null : st.hl;
   curErr = !!st.error;
@@ -145,7 +161,7 @@ runner.onStep = (st) => {
 };
 
 runner.onFinish = (v) => {
-  curLine = null; curHl = null;
+  curLine = null; curHl = null; curFrame = null; curFrom = null;
   curMsg = v.msg || 'Done.';
   curErr = !!v.error;
   if ('ret' in v) { hasResult = true; resultVal = v.ret; }
@@ -194,8 +210,9 @@ $('#showCode').addEventListener('change', (e) => {
   render();
 });
 
-$('#theme').addEventListener('click', () => {
-  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+$('#theme').checked = document.documentElement.dataset.theme === 'dark';
+$('#theme').addEventListener('change', (e) => {
+  const t = e.target.checked ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('theme', t); } catch (e) { /* ignore */ }
 });

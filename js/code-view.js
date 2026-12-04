@@ -60,8 +60,9 @@ export function renderListing(container, lines, lang) {
   });
 }
 
-export function setActive(container, id) {
-  container.querySelectorAll('.ln').forEach((el) => el.classList.toggle('active', !!id && el.dataset.id === id));
+/** Marks the line with this id. `cls` is 'active' (about to run) or 'calling' (waiting for a call to return). */
+export function setActive(container, id, cls = 'active') {
+  container.querySelectorAll('.ln').forEach((el) => el.classList.toggle(cls, !!id && el.dataset.id === id));
 }
 
 export function formatValue(v, lang) {

@@ -90,7 +90,10 @@ for (const [sid, st] of Object.entries(structures)) {
                 const S2 = structuredClone(S);
                 for (let i = 0; i < extra; i++) run(conv.ops[st.valueOp], S2, 'x');
                 for (const s of run(op, S2, 'v').steps) {
-                  assert.ok(ids.has(s.line), `${sid}/${cid}/${key}/${lang}/${style}: no line "${s.line}"`);
+                  // A step inside a called operation highlights a line of the callee's listing.
+                  const known = s.frame ? new Set(listing(conv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+                  assert.ok(known.has(s.line), `${sid}/${cid}/${key}/${lang}/${style}: no line "${s.line}"`);
+                  if (s.frame) assert.ok(ids.has(s.from), `${key} has no calling line "${s.from}"`);
                 }
               }
             }
@@ -144,6 +147,41 @@ test('hidden-code outcome messages do not mention the implementation', () => {
       for (let i = 0; i < 5; i++) outcomes.push(run(conv.ops[st.valueOp], S, String(i)).result.msg);
       for (const k of st.opOrder) outcomes.push(run(conv.ops[k], S, '9').result.msg);
       for (const m of outcomes) assert.ok(!leaks.test(m), `leaky outcome message: ${m}`);
+    }
+  }
+});
+
+test('removing and peeking call isEmpty() as a step-through frame', () => {
+  for (const [sid, st] of Object.entries(structures)) {
+    const take = sid === 'stack' ? 'pop' : 'dequeue';
+    for (const conv of Object.values(st.conventions)) {
+      for (const key of [take, 'peek']) {
+        for (const fill of [0, 2]) {
+          const S = conv.init(4);
+          for (let i = 0; i < fill; i++) run(conv.ops[st.valueOp], S, String(i));
+          const { steps, result } = run(conv.ops[key], S);
+          const framed = steps.filter((s) => s.frame);
+          assert.ok(framed.length >= 2, `${sid}/${key}: callee steps are shown`);
+          assert.ok(framed.every((s) => s.frame === 'isEmpty' && s.from === 'if'));
+          // The call sits between two visits to the calling line, and the check follows it.
+          const first = steps.findIndex((s) => s.frame);
+          assert.equal(steps[first - 1].line, 'if');
+          assert.equal(steps[first + framed.length].line, 'if');
+          assert.equal(Boolean(result.error), fill === 0);
+        }
+      }
+    }
+  }
+});
+
+test('the listings for removing and peeking contain a call to is_empty', () => {
+  const text = (op, lang, style) => listing(op, lang, style).map((l) => l.text).join('\n');
+  for (const [sid, st] of Object.entries(structures)) {
+    const conv = Object.values(st.conventions)[0];
+    for (const key of [sid === 'stack' ? 'pop' : 'dequeue', 'peek']) {
+      assert.match(text(conv.ops[key], 'py', 'oop'), /if self\.is_empty\(\):/);
+      assert.match(text(conv.ops[key], 'py', 'proc'), /if is_empty\(\):/);
+      assert.match(text(conv.ops[key], 'ocr', 'oop'), /if isEmpty\(\) then/);
     }
   }
 });

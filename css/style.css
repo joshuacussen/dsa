@@ -56,6 +56,19 @@ label.small { font-size: .85rem; color: var(--muted); display: inline-flex; alig
 input[type="range"] { width: 90px; accent-color: var(--accent); }
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
 
+/* Switch (a checkbox drawn as a toggle) */
+.switch { cursor: pointer; }
+.switch input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; width: 38px; height: 22px; margin: 0; border-radius: 999px;
+  background: var(--border); position: relative; cursor: pointer; transition: background .2s; flex: none;
+}
+.switch input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .2s;
+}
+.switch input[type="checkbox"]:checked { background: var(--accent); }
+.switch input[type="checkbox"]:checked::after { transform: translateX(16px); }
+
 /* Stack visual */
 .stage { background: var(--code-bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px 12px 14px; margin: 6px 0 12px; }
 .stage.shake { animation: shake .35s; }
@@ -109,5 +122,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .ln.active { background: var(--hl); border-left-color: var(--accent); }
 .num { width: 3ch; margin: 0 12px 0 10px; text-align: right; color: var(--muted); user-select: none; flex: none; }
 .t-kw { color: var(--kw); font-weight: 600; } .t-str { color: var(--str); } .t-num { color: var(--num); } .t-fn { color: var(--fn); }
+.ln.calling { background: var(--accent-soft); border-left-color: var(--accent); }
+.callbox { margin-top: 10px; }
+.callbox h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+.callbox .code { border-color: var(--accent); }
 .hint { font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

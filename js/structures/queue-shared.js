@@ -6,6 +6,7 @@
    the queue tell "empty" from "full", because front and rear alone look the same in both. */
 
 import { RAISE } from './stack-shared.js';
+import { call } from './call.js';
 
 export { RAISE };
 
@@ -77,7 +78,7 @@ export function makeSetup(rearStart) {
 /* Operations that do not depend on which way rear points. Each takes the state S. */
 export const sharedLines = {
   dequeue: [
-    { id: 'if',    ind: 1, py: 'if {length} == 0:',                    ocr: 'if {length} == 0 then' },
+    { id: 'if',    ind: 1, py: 'if {is_empty}():', ocr: 'if isEmpty() then' },
     { id: 'raise', ind: 2, ...RAISE('Queue underflow') },
     { id: 'endif', ind: 1, py: null,                                   ocr: 'endif' },
     { id: 'read',  ind: 1, py: 'value = {items}[{front}]',             ocr: 'value = {items}[{front}]' },
@@ -86,7 +87,7 @@ export const sharedLines = {
     { id: 'ret',   ind: 1, py: 'return value',                         ocr: 'return value' }
   ],
   peek: [
-    { id: 'if',    ind: 1, py: 'if {length} == 0:',                    ocr: 'if {length} == 0 then' },
+    { id: 'if',    ind: 1, py: 'if {is_empty}():', ocr: 'if isEmpty() then' },
     { id: 'raise', ind: 2, ...RAISE('Queue is empty') },
     { id: 'endif', ind: 1, py: null,                                   ocr: 'endif' },
     { id: 'ret',   ind: 1, py: 'return {items}[{front}]',              ocr: 'return {items}[{front}]' }
@@ -101,8 +102,9 @@ export const sharedLines = {
 
 export function* dequeue(S, L) {
   yield { line: 'def', msg: 'Call dequeue(). We want to remove the item at the front and give it back.' };
-  const empty = S.length === 0;
-  yield { line: 'if', msg: `Is the queue empty? length is ${S.length}, so the answer is ${empty ? 'yes' : 'no'}.` };
+  yield { line: 'if', msg: 'First ask whether the queue is empty, by calling isEmpty().' };
+  const empty = yield* call('if', 'isEmpty', isEmpty(S));
+  yield { line: 'if', msg: `isEmpty() gave back ${empty ? 'true' : 'false'}, so the queue is ${empty ? 'empty' : 'not empty'}.` };
   if (empty) {
     yield { line: 'raise', msg: 'There is nothing to remove. An exception is raised and dequeue stops here, so nothing is returned.', error: true };
     return { msg: 'Exception: Queue underflow', error: true };
@@ -128,8 +130,9 @@ export function* dequeue(S, L) {
 
 export function* peek(S) {
   yield { line: 'def', msg: 'Call peek(). We want to look at the front item without removing it.' };
-  const empty = S.length === 0;
-  yield { line: 'if', msg: `Is the queue empty? length is ${S.length}, so the answer is ${empty ? 'yes' : 'no'}.` };
+  yield { line: 'if', msg: 'First ask whether the queue is empty, by calling isEmpty().' };
+  const empty = yield* call('if', 'isEmpty', isEmpty(S));
+  yield { line: 'if', msg: `isEmpty() gave back ${empty ? 'true' : 'false'}, so the queue is ${empty ? 'empty' : 'not empty'}.` };
   if (empty) {
     yield { line: 'raise', msg: 'There is nothing to look at. An exception is raised and peek stops here, so nothing is returned.', error: true };
     return { msg: 'Exception: Queue is empty', error: true };

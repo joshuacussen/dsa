@@ -225,3 +225,45 @@ test('?vars=off hides the pointers and variable chips for the queue', async () =
   assert.equal(await page.locator('.qslot .ptr').first().isVisible(), false);
   await page.ctx.close();
 });
+
+/* ---------- calling isEmpty ---------- */
+for (const [ds, take] of [['stack', 'pop'], ['queue', 'dequeue']]) {
+  test(`${ds}: ${take} shows is_empty() in its own panel while it runs, then hides it`, async () => {
+    const page = await open(`ds=${ds}&lang=python&style=oop&code=on`);
+    await page.click(`[data-op="${take}"]`);
+    const seen = [];
+    while (await page.locator('#next').isEnabled()) {
+      const inCall = await page.locator('#callBox').isVisible();
+      seen.push(inCall);
+      assert.equal(await page.locator('.ln.active').count(), 1, 'exactly one active line');
+      if (inCall) {
+        assert.match(await page.locator('#callTitle').innerText(), /is_empty\(\) called from line 2/i);
+        assert.equal(await page.locator('#code .ln.calling').count(), 1, 'caller line marked as waiting');
+        assert.match(await page.locator('#code .ln.calling').innerText(), /self\.is_empty\(\)/);
+        assert.match(await page.locator('#callCode').innerText(), /def is_empty\(self\)/);
+        assert.equal(await page.locator('#callCode .ln.active').count(), 1);
+      } else {
+        assert.equal(await page.locator('#code .ln.calling').count(), 0);
+      }
+      await page.click('#next');
+    }
+    assert.ok(seen.some(Boolean), 'the call panel appeared');
+    assert.equal(await page.locator('#callBox').isVisible(), false, 'hidden when finished');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  });
+}
+
+/* ---------- light / dark switch ---------- */
+test('dark mode is a switch that sets the theme and is remembered', async () => {
+  const page = await open();
+  const sw = page.locator('#theme');
+  assert.equal(await sw.getAttribute('role'), 'switch');
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  await sw.setChecked(before !== 'dark');
+  assert.notEqual(await page.evaluate(() => document.documentElement.dataset.theme), before);
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await sw.isChecked(), before !== 'dark', 'switch matches the remembered theme');
+  await page.ctx.close();
+});
