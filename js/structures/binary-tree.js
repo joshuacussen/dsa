@@ -14,13 +14,17 @@ import { TreeView } from '../tree-view.js';
 
 const MAX_DEPTH = 4;      // depths 0 to 4 are five levels
 
-const OP_ORDER = ['insert', 'search', 'preOrder', 'inOrder', 'postOrder'];
+const OP_ORDER = ['insert', 'search', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
 const OP_META = {
   insert:    { label: 'Insert',    name: { py: 'insert',     ocr: 'insert' },    kind: 'procedure', params: ['value'], locals: ['new_node', 'current', 'placed'], assigns: ['root'] },
   search:    { label: 'Search',    name: { py: 'search',     ocr: 'search' },    kind: 'function',  params: ['value'], locals: ['current'], assigns: [] },
   preOrder:  { label: 'Pre-order', name: { py: 'pre_order',  ocr: 'preOrder' },  kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
   inOrder:   { label: 'In-order',  name: { py: 'in_order',   ocr: 'inOrder' },   kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
   postOrder: { label: 'Post-order', name: { py: 'post_order', ocr: 'postOrder' }, kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
+  // the same traversals with a loop and a stack of nodes instead of recursion
+  preOrderIter:  { label: 'Pre-order (iterative)',  name: { py: 'pre_order_iterative',  ocr: 'preOrderIterative' },  kind: 'procedure', params: [], locals: ['stack', 'node'], assigns: [] },
+  inOrderIter:   { label: 'In-order (iterative)',   name: { py: 'in_order_iterative',   ocr: 'inOrderIterative' },   kind: 'procedure', params: [], locals: ['stack', 'current'], assigns: [] },
+  postOrderIter: { label: 'Post-order (iterative)', name: { py: 'post_order_iterative', ocr: 'postOrderIterative' }, kind: 'procedure', params: [], locals: ['stack', 'current', 'last', 'top_node'], assigns: [] },
   // the Node constructor, called by insert (__init__ in Python, new in ERL, whose parameter is pData)
   nodeInit:  { label: 'Node', name: { py: '__init__', ocr: 'new' }, kind: 'procedure', ctor: true, params: ['data'], ocrParams: ['pData'], assigns: [] }
 };
@@ -87,6 +91,59 @@ const walkLines = (fn, ocrFn, order) => {
 lines.preOrder = walkLines('pre_order', 'preOrder', ['print', 'left', 'right']);
 lines.inOrder = walkLines('in_order', 'inOrder', ['left', 'print', 'right']);
 lines.postOrder = walkLines('post_order', 'postOrder', ['left', 'right', 'print']);
+
+// iterative traversals: a Stack object holds the nodes still to be dealt with
+const stk = [
+  { id: 'stack', ind: 1, py: 'stack = Stack()', ocr: 'stack = new Stack()' }
+];
+lines.preOrderIter = [
+  ...stk,
+  { id: 'if',     ind: 1, py: 'if {root} is not None:',          ocr: 'if root != null then' },
+  { id: 'pushr0', ind: 2, py: 'stack.push({root})',              ocr: 'stack.push(root)' },
+  { id: 'endif0', ind: 1, py: null,                              ocr: 'endif' },
+  { id: 'while',  ind: 1, py: 'while not stack.is_empty():',     ocr: 'while stack.isEmpty() == false' },
+  { id: 'pop',    ind: 2, py: 'node = stack.pop()',              ocr: 'node = stack.pop()' },
+  { id: 'print',  ind: 2, py: 'print(node.data)',                ocr: 'print(node.data)' },
+  { id: 'ifr',    ind: 2, py: 'if node.right is not None:',      ocr: 'if node.right != null then' },
+  { id: 'pushr',  ind: 3, py: 'stack.push(node.right)',          ocr: 'stack.push(node.right)' },
+  { id: 'endifr', ind: 2, py: null,                              ocr: 'endif' },
+  { id: 'ifl',    ind: 2, py: 'if node.left is not None:',       ocr: 'if node.left != null then' },
+  { id: 'pushl',  ind: 3, py: 'stack.push(node.left)',           ocr: 'stack.push(node.left)' },
+  { id: 'endifl', ind: 2, py: null,                              ocr: 'endif' },
+  { id: 'endw',   ind: 1, py: null,                              ocr: 'endwhile' }
+];
+lines.inOrderIter = [
+  ...stk,
+  { id: 'cur',    ind: 1, py: 'current = {root}',                ocr: 'current = root' },
+  { id: 'while',  ind: 1, py: 'while current is not None or not stack.is_empty():', ocr: 'while current != null or stack.isEmpty() == false' },
+  { id: 'inner',  ind: 2, py: 'while current is not None:',      ocr: 'while current != null' },
+  { id: 'push',   ind: 3, py: 'stack.push(current)',             ocr: 'stack.push(current)' },
+  { id: 'gol',    ind: 3, py: 'current = current.left',          ocr: 'current = current.left' },
+  { id: 'endin',  ind: 2, py: null,                              ocr: 'endwhile' },
+  { id: 'pop',    ind: 2, py: 'current = stack.pop()',           ocr: 'current = stack.pop()' },
+  { id: 'print',  ind: 2, py: 'print(current.data)',             ocr: 'print(current.data)' },
+  { id: 'gor',    ind: 2, py: 'current = current.right',         ocr: 'current = current.right' },
+  { id: 'endw',   ind: 1, py: null,                              ocr: 'endwhile' }
+];
+lines.postOrderIter = [
+  ...stk,
+  { id: 'cur',    ind: 1, py: 'current = {root}',                ocr: 'current = root' },
+  { id: 'last',   ind: 1, py: 'last = None',                     ocr: 'last = null' },
+  { id: 'while',  ind: 1, py: 'while current is not None or not stack.is_empty():', ocr: 'while current != null or stack.isEmpty() == false' },
+  { id: 'ifc',    ind: 2, py: 'if current is not None:',         ocr: 'if current != null then' },
+  { id: 'push',   ind: 3, py: 'stack.push(current)',             ocr: 'stack.push(current)' },
+  { id: 'gol',    ind: 3, py: 'current = current.left',          ocr: 'current = current.left' },
+  { id: 'else',   ind: 2, py: 'else:',                           ocr: 'else' },
+  { id: 'peek',   ind: 3, py: 'top_node = stack.peek()',         ocr: 'topNode = stack.peek()' },
+  { id: 'ifr',    ind: 3, py: 'if top_node.right is not None and top_node.right != last:', ocr: 'if topNode.right != null and topNode.right != last then' },
+  { id: 'gor',    ind: 4, py: 'current = top_node.right',        ocr: 'current = topNode.right' },
+  { id: 'elser',  ind: 3, py: 'else:',                           ocr: 'else' },
+  { id: 'print',  ind: 4, py: 'print(top_node.data)',            ocr: 'print(topNode.data)' },
+  { id: 'pop',    ind: 4, py: 'last = stack.pop()',              ocr: 'last = stack.pop()' },
+  { id: 'endifr', ind: 3, py: null,                              ocr: 'endif' },
+  { id: 'endifc', ind: 2, py: null,                              ocr: 'endif' },
+  { id: 'endw',   ind: 1, py: null,                              ocr: 'endwhile' }
+];
 
 /* ---------- helpers ---------- */
 const ref = (S, id) => (id === null || id === undefined ? null : `Node(${S.nodes[id].data})`);
@@ -221,6 +278,120 @@ const traversal = (key) => function* (S, L, id) {
   return { msg: S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.' };
 };
 
+/* ---------- iterative traversals ---------- */
+const showStack = (S, st) => `[${st.map((id) => ref(S, id)).join(', ')}]`;
+const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
+const emit = (S, n) => { S.output.push(n.data); S.visited.push(n.id); };
+const label = (S, id) => S.nodes[id].data;
+
+function* preOrderIter(S, L) {
+  start(S);
+  const st = [];
+  yield { line: 'def', msg: 'Call pre_order_iterative(). There is no recursion: a stack of nodes still to visit does that job.' };
+  yield { line: 'stack', msg: 'Make an empty stack to hold the nodes still to visit.' };
+  L.stack = showStack(S, st);
+  const empty = S.root === null;
+  yield { line: 'if', msg: empty ? 'The tree is empty, so there is nothing to push.' : `The tree has a root, ${label(S, S.root)}.`, hl: S.root };
+  if (!empty) {
+    yield { line: 'pushr0', msg: `Push the root, ${label(S, S.root)}, onto the stack.`, hl: S.root };
+    st.push(S.root); L.stack = showStack(S, st);
+  }
+  for (;;) {
+    yield { line: 'while', msg: st.length ? 'The stack is not empty, so there is still a node to visit.' : 'The stack is empty, so every node has been visited. The loop ends.' };
+    if (!st.length) break;
+    yield { line: 'pop', msg: `Pop the top of the stack: ${label(S, st[st.length - 1])}.`, hl: st[st.length - 1] };
+    const id = st.pop(); L.node = ref(S, id); L.stack = showStack(S, st);
+    const n = S.nodes[id];
+    yield { line: 'print', msg: `Output ${n.data}.`, hl: id };
+    emit(S, n);
+    yield { line: 'ifr', msg: n.right === null ? `${n.data} has no right child.` : `${n.data} has a right child, ${label(S, n.right)}.`, hl: id };
+    if (n.right !== null) {
+      yield { line: 'pushr', msg: `Push ${label(S, n.right)}. It goes in first so that the left child is on top and comes out first.`, hl: n.right };
+      st.push(n.right); L.stack = showStack(S, st);
+    }
+    yield { line: 'ifl', msg: n.left === null ? `${n.data} has no left child.` : `${n.data} has a left child, ${label(S, n.left)}.`, hl: id };
+    if (n.left !== null) {
+      yield { line: 'pushl', msg: `Push ${label(S, n.left)}.`, hl: n.left };
+      st.push(n.left); L.stack = showStack(S, st);
+    }
+  }
+  return { msg: outputMsg('preOrder', S) };
+}
+
+function* inOrderIter(S, L) {
+  start(S);
+  const st = [];
+  yield { line: 'def', msg: 'Call in_order_iterative(). A stack of nodes we have passed on the way down replaces the recursion.' };
+  yield { line: 'stack', msg: 'Make an empty stack to remember the nodes we pass on the way down.' };
+  L.stack = showStack(S, st);
+  let cur = S.root;
+  yield { line: 'cur', msg: 'Start at the root.', hl: cur };
+  L.current = ref(S, cur);
+  for (;;) {
+    yield { line: 'while', msg: cur !== null ? 'current is not empty, so there is a node to go down from.' : st.length ? 'current is empty but the stack is not, so there are nodes still waiting.' : 'current is empty and so is the stack, so every node has been visited. The loop ends.', hl: cur };
+    if (cur === null && !st.length) break;
+    for (;;) {
+      yield { line: 'inner', msg: cur === null ? 'current is empty: there is nothing further left.' : 'current is not empty, so go as far left as possible.', hl: cur };
+      if (cur === null) break;
+      yield { line: 'push', msg: `Push ${label(S, cur)}. We will come back to it once its left side is done.`, hl: cur };
+      st.push(cur); L.stack = showStack(S, st);
+      yield { line: 'gol', msg: `Move to the left child${S.nodes[cur].left === null ? ', which is empty' : `, ${label(S, S.nodes[cur].left)}`}.`, hl: cur };
+      cur = S.nodes[cur].left; L.current = ref(S, cur);
+    }
+    yield { line: 'pop', msg: `Pop the top of the stack: ${label(S, st[st.length - 1])}. Its left side is finished.`, hl: st[st.length - 1] };
+    cur = st.pop(); L.current = ref(S, cur); L.stack = showStack(S, st);
+    yield { line: 'print', msg: `Output ${label(S, cur)}.`, hl: cur };
+    emit(S, S.nodes[cur]);
+    yield { line: 'gor', msg: `Move to the right child${S.nodes[cur].right === null ? ', which is empty' : `, ${label(S, S.nodes[cur].right)}`}.`, hl: cur };
+    cur = S.nodes[cur].right; L.current = ref(S, cur);
+  }
+  return { msg: outputMsg('inOrder', S) };
+}
+
+function* postOrderIter(S, L) {
+  start(S);
+  const st = [];
+  yield { line: 'def', msg: 'Call post_order_iterative(). A stack replaces the recursion, and last remembers the node we just finished.' };
+  yield { line: 'stack', msg: 'Make an empty stack.' };
+  L.stack = showStack(S, st);
+  let cur = S.root;
+  yield { line: 'cur', msg: 'Start at the root.', hl: cur };
+  L.current = ref(S, cur);
+  let last = null;
+  yield { line: 'last', msg: 'No node has been finished yet, so last is empty.' };
+  L.last = ref(S, last);
+  for (;;) {
+    yield { line: 'while', msg: cur !== null ? 'current is not empty, so keep going.' : st.length ? 'current is empty but the stack is not, so there are nodes waiting.' : 'current is empty and so is the stack, so every node has been visited. The loop ends.', hl: cur };
+    if (cur === null && !st.length) break;
+    yield { line: 'ifc', msg: cur !== null ? 'current is not empty, so go down the left side first.' : 'current is empty, so look at the node on top of the stack.', hl: cur };
+    if (cur !== null) {
+      yield { line: 'push', msg: `Push ${label(S, cur)}.`, hl: cur };
+      st.push(cur); L.stack = showStack(S, st);
+      yield { line: 'gol', msg: `Move to the left child${S.nodes[cur].left === null ? ', which is empty' : `, ${label(S, S.nodes[cur].left)}`}.`, hl: cur };
+      cur = S.nodes[cur].left; L.current = ref(S, cur);
+    } else {
+      yield { line: 'else', msg: 'Nothing further left.' };
+      const top = st[st.length - 1];
+      yield { line: 'peek', msg: `Look at the top of the stack without removing it: ${label(S, top)}.`, hl: top };
+      L.top_node = ref(S, top);
+      const n = S.nodes[top];
+      const goRight = n.right !== null && n.right !== last;
+      yield { line: 'ifr', msg: n.right === null ? `${n.data} has no right child, so there is nothing to do on the right.` : n.right === last ? `${n.data}'s right child, ${label(S, n.right)}, is the node we just finished, so the right side is done.` : `${n.data} has a right child, ${label(S, n.right)}, that has not been visited yet.`, hl: top };
+      if (goRight) {
+        yield { line: 'gor', msg: `Move to the right child, ${label(S, n.right)}.`, hl: top };
+        cur = n.right; L.current = ref(S, cur);
+      } else {
+        yield { line: 'elser', msg: 'Both sides are finished, so this node can be output.', hl: top };
+        yield { line: 'print', msg: `Output ${n.data}.`, hl: top };
+        emit(S, n);
+        yield { line: 'pop', msg: `Pop ${n.data} off the stack and remember it in last.`, hl: top };
+        last = st.pop(); L.last = ref(S, last); L.stack = showStack(S, st);
+      }
+    }
+  }
+  return { msg: outputMsg('postOrder', S) };
+}
+
 function setup(lang, style) {
   if (lang === 'py') {
     const node = [
@@ -272,13 +443,16 @@ const convention = {
     preOrder:  { ...OP_META.preOrder,  lines: lines.preOrder,  gen: traversal('preOrder') },
     inOrder:   { ...OP_META.inOrder,   lines: lines.inOrder,   gen: traversal('inOrder') },
     postOrder: { ...OP_META.postOrder, lines: lines.postOrder, gen: traversal('postOrder') },
+    preOrderIter:  { ...OP_META.preOrderIter,  lines: lines.preOrderIter,  gen: preOrderIter },
+    inOrderIter:   { ...OP_META.inOrderIter,   lines: lines.inOrderIter,   gen: inOrderIter },
+    postOrderIter: { ...OP_META.postOrderIter, lines: lines.postOrderIter, gen: postOrderIter },
     nodeInit:  { ...OP_META.nodeInit,  lines: lines.nodeInit,  gen: nodeInit }
   }
 };
 
 export const binaryTree = {
   id: 'bst',
-  label: 'Binary search tree',
+  label: 'OOP (node objects)',
   title: 'Binary search tree',
   noun: 'tree',
   pointerKey: null,

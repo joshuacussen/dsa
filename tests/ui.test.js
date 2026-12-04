@@ -1160,7 +1160,7 @@ test('binary tree: the navigation offers it, and it starts empty with its five o
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');
   assert.equal(await page.locator('#h-ds').textContent(), 'Binary search tree');
-  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Pre-order', 'In-order', 'Post-order']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Pre-order', 'In-order', 'Post-order', 'Pre-order (iterative)', 'In-order (iterative)', 'Post-order (iterative)']);
   assert.equal(await page.locator('#sizeWrap').isVisible(), false);
   assert.equal(await page.locator('#stage .tnode').count(), 0);
   assert.deepEqual(page.errors, []);
@@ -1196,7 +1196,7 @@ test('binary tree: search finds a value or says it is not there, and the travers
   assert.equal(await msg(page), 'In-order: 20, 30, 40, 50, 60, 70, 80');
   await finishOp(page, 'postOrder');
   assert.equal(await msg(page), 'Post-order: 20, 40, 30, 60, 80, 70, 50');
-  assert.equal(await page.locator('#stage .floor').innerText(), 'output: 20, 40, 30, 60, 80, 70, 50');
+  assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['20', '40', '30', '60', '80', '70', '50']);
   assert.equal(await page.locator('#stage .tnode.visited').count(), 7);
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
@@ -1299,5 +1299,76 @@ test('binary tree: ?impl=bst picks it, the unused controls are hidden, and the c
   await buildTree(page, ['5', '3']);
   assert.equal(await msg(page), 'Inserted 3.');
   assert.equal(await page.locator('#stepCard').isVisible(), false);
+  await page.ctx.close();
+});
+
+test('binary tree: the iterative traversals give the same output, with the stack of nodes in the watch window', async () => {
+  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30', '70', '20']);
+  await op(page, 'inOrderIter');
+  let sawStack = false;
+  while (await page.locator('#next').isEnabled()) {
+    if ((await page.locator('#watch').innerText()).includes('[Node(50), Node(30)')) sawStack = true;
+    await page.click('#next');
+  }
+  assert.ok(sawStack, 'the stack of nodes is shown');
+  assert.equal(await msg(page), 'In-order: 20, 30, 50, 70');
+  assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['20', '30', '50', '70']);
+  for (const [name, expected] of [['preOrderIter', 'Pre-order: 50, 30, 20, 70'], ['postOrderIter', 'Post-order: 20, 30, 70, 50']]) {
+    await finishOp(page, name);
+    assert.equal(await msg(page), expected);
+  }
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: the output area fills as a traversal prints, and clears for the next operation', async () => {
+  const page = await open('ds=tree&code=on&anim=off');
+  await buildTree(page, ['50', '30', '70']);
+  assert.equal(await page.locator('#stage .outvals .outval').count(), 0);
+  await op(page, 'preOrder');
+  while (await page.locator('#next').isEnabled()) {
+    const n = await page.locator('#stage .outvals .outval').count();
+    await page.click('#next');
+    if (await page.locator('#stage .outvals .outval').count() > n) {
+      assert.equal(await page.locator('#stage .outvals .outval.latest').count(), 1);
+      break;
+    }
+  }
+  assert.equal(await page.locator('#stage .outvals .outval').first().textContent(), '50');
+  await page.click('#skip');
+  await finishOp(page, 'search', '30');
+  assert.equal(await page.locator('#stage .outvals .outval').count(), 0);
+  await page.ctx.close();
+});
+
+test('array binary tree: it has its own implementation, with values stored at 2i+1 and 2i+2', async () => {
+  const page = await open('ds=tree&impl=bstarray&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30', '70', '20']);
+  assert.deepEqual(await page.locator('#stage .tnode .val').allTextContents().then((a) => a.sort()), ['20', '30', '50', '70']);
+  assert.equal(await arrayCell(page, 3).textContent(), '20');
+  await op(page, 'preOrder');
+  assert.equal(await page.locator('#stack .sframe .sname').first().textContent(), 'pre_order(0)');
+  let deepest = 0;
+  while (await page.locator('#next').isEnabled()) {
+    deepest = Math.max(deepest, await page.locator('#stack .sframe').count());
+    await page.click('#next');
+  }
+  assert.ok(deepest >= 4);
+  assert.equal(await msg(page), 'Pre-order: 50, 30, 20, 70');
+  assert.match(await page.locator('#code').innerText(), /self\.items/);
+  await buildTree(page, ['10', '5']);
+  await finishOp(page, 'insert', '1');
+  assert.match(await msg(page), /five levels/);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: the implementation selector offers the array and the node objects', async () => {
+  const page = await open('ds=tree');
+  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['OOP (node objects)', 'Array']);
+  await page.selectOption('#impl', 'bstarray');
+  assert.equal(await page.locator('#stage .tnode').count(), 0);
+  assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });

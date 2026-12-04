@@ -262,7 +262,7 @@ function startOp(key) {
     arg = raw === '' ? String(Math.floor(Math.random() * 99) + 1) : raw;
     $('#val').value = '';
   } else if (struct.opMeta[key].rootArg) {
-    arg = S.root;                           // a traversal starts at the root
+    arg = struct.rootStart ? struct.rootStart(S) : S.root;      // a traversal starts at the root
   }
   tl = tl.slice(0, at + 1);                 // starting something new drops any "forward" history
   tl.push({ key, arg, S0: structuredClone(S) });

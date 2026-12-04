@@ -14,8 +14,9 @@ const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 72, R = 21, CELL_H = 34, PER_ROW = 1
 
 export class TreeView {
   constructor(stage) {
-    stage.innerHTML = '<div class="floor"></div>';
+    stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output</span><span class="outvals"></span></div>';
     this.note = stage.querySelector('.floor');
+    this.out = stage.querySelector('.outvals');
     this.stage = new SvgStage(stage);
     stage.insertBefore(this.stage.svg, this.note);
     this.prev = null;
@@ -80,7 +81,7 @@ export class TreeView {
     for (let i = 0; i < count; i++) {
       const x = (i % PER_ROW) * SLOT_W, y = top + Math.floor(i / PER_ROW) * (CELL_H + 22);
       const id = byIdx.get(i);
-      const grp = g.group('tcell' + (id !== undefined && hl === id ? ' hl' : '') + (id === undefined ? ' empty' : ''));
+      const grp = g.group('tcell' + (id !== undefined && hl === id || S.hlSlot === i ? ' hl' : '') + (id === undefined ? ' empty' : ''));
       const r = g.rect(x + 2, y + 14, SLOT_W - 4, CELL_H, 'cellbox');
       grp.appendChild(r);
       grp.appendChild(g.text(x + SLOT_W / 2, y + 6, i, 'idx'));
@@ -92,7 +93,14 @@ export class TreeView {
     const box = g.fit({ minWidth: W + 40, minHeight: 3 * ROW_Y + 120, defer: true, align: 'start' });
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, edges);
-    this.note.textContent = S.output.length ? `output: ${S.output.join(', ')}` : (S.root === null ? 'root is empty (no nodes)' : '');
+    this.note.textContent = S.root === null ? 'root is empty (no nodes)' : '';
+    // what the traversal has printed so far, one chip per value (the newest is marked)
+    this.out.replaceChildren(...S.output.map((v, i) => {
+      const e = document.createElement('span');
+      e.className = 'outval' + (i === S.output.length - 1 ? ' latest' : '');
+      e.textContent = v;
+      return e;
+    }));
 
     if (!opts.animate || !prev || !from) { g.setView(box); return; }
     g.morph({ nodes, arrows: edges, prev, from, box, ms: opts.animate });

@@ -576,6 +576,24 @@ test('binary tree matches a reference model: insert, search and the three traver
   }
 });
 
+test('binary tree: the iterative traversals give the same output as the recursive ones, and need no call frames', () => {
+  const next = rng(77);
+  for (let round = 0; round < 8; round++) {
+    const S = tconv.init(6);
+    for (let i = 0; i < 25; i++) run(tconv.ops.insert, S, String(Math.floor(next() * 60) + 1));
+    for (const key of ['preOrder', 'inOrder', 'postOrder']) {
+      const a = runTop(S, key).result.msg;
+      const { steps, result } = runTop(S, key + 'Iter');
+      assert.equal(result.msg, a, key);
+      assert.ok(steps.every((st) => !st.frames), 'no nested frames');
+    }
+  }
+  const S = tconv.init(6);
+  assert.match(runTop(S, 'inOrderIter').result.msg, /empty/);
+  assert.match(runTop(S, 'postOrderIter').result.msg, /empty/);
+  assert.match(runTop(S, 'preOrderIter').result.msg, /empty/);
+});
+
 test('binary tree: in-order gives sorted values, and a tree that is five levels deep refuses a sixth', () => {
   const S = tconv.init(6);
   for (const v of ['1', '2', '3', '4', '5']) assert.ok(!run(tconv.ops.insert, S, v).result.error);   // a chain: five levels
@@ -661,4 +679,71 @@ test('binary tree is deterministic, and its outcome messages do not mention the 
     assert.deepEqual(copy, S);
     assert.ok(!leaks.test(first.result.msg), first.result.msg);
   }
+});
+
+/* ---------- binary tree stored in an array ---------- */
+const aconv = structures.tree.implementations.bstarray.conventions.default;
+const aTop = (S, key) => run(aconv.ops[key], S, ['preOrder', 'inOrder', 'postOrder'].includes(key) ? 0 : undefined);
+
+test('array binary tree matches the node-based tree and the reference model, recursive and iterative', () => {
+  const next = rng(99);
+  for (let round = 0; round < 6; round++) {
+    const S = aconv.init();
+    const ref = new RefTree();
+    for (let step = 0; step < 100; step++) {
+      const r = next();
+      if (r < 0.5) {
+        const v = String(Math.floor(next() * (round % 2 ? 30 : 99)) + 1);
+        const ok = ref.insert(v);
+        const { result } = run(aconv.ops.insert, S, v);
+        assert.equal(!result.error, ok, `insert ${v}`);
+      } else if (r < 0.7) {
+        const v = String(Math.floor(next() * 40) + 1);
+        assert.equal(run(aconv.ops.search, S, v).result.ret, ref.has(v), `search ${v}`);
+      } else {
+        for (const [key, kind] of [['preOrder', 'pre'], ['inOrder', 'in'], ['postOrder', 'post']]) {
+          const expected = ref.order(kind);
+          for (const k of [key, key + 'Iter']) {
+            const { steps } = aTop(S, k);
+            assert.deepEqual(S.output, expected, k);
+            assert.equal(steps.some((s) => s.frames), k === key && expected.length > 0 ? true : false, `${k} frames`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('array binary tree: values sit at 2i+1 and 2i+2, and a sixth level is refused', () => {
+  const S = aconv.init();
+  for (const v of ['50', '30', '70', '20', '40']) run(aconv.ops.insert, S, v);
+  assert.deepEqual(S.items.slice(0, 5), ['50', '30', '70', '20', '40']);
+  const T = aconv.init();
+  for (const v of ['1', '2', '3', '4', '5']) assert.ok(!run(aconv.ops.insert, T, v).result.error);
+  const { result, steps } = run(aconv.ops.insert, T, '6');
+  assert.ok(result.error);
+  assert.ok(steps.some((s) => s.error));
+  assert.equal(T.items.filter((x) => x !== null).length, 5);
+});
+
+test('array binary tree: highlighted lines exist in every language and style', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(aconv.ops)) {
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [[], ['50', '30', '70', '20', '60']]) {
+          const S = aconv.init();
+          for (const v of fill) run(aconv.ops.insert, S, v);
+          const arg = op === 'insert' || op === 'search' ? '60' : ['preOrder', 'inOrder', 'postOrder'].includes(op) ? 0 : undefined;
+          for (const s of run(def, S, arg).steps) {
+            const known = s.frame ? new Set(listing(aconv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+            assert.ok(known.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+          }
+        }
+      }
+    }
+  }
+  const text = (op, lang, style) => listing(aconv.ops[op], lang, style).map((l) => l.text).join('\n');
+  assert.match(text('insert', 'py', 'oop'), /while self\.items\[index\] is not None:/);
+  assert.match(text('inOrder', 'ocr', 'proc'), /inOrder\(2 \* index \+ 1\)/);
 });
