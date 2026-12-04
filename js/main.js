@@ -103,15 +103,11 @@ function watchBlocks(showCode) {
     const inCall = curFrame !== null;
     blocks.push({
       title: `${def.name[lang()]}(${params.join(', ')})`,
-      frame: true,
       active: !inCall,
       rows: [...params, ...(def.locals || [])].map((n) =>
         (n in L ? row('l.' + n, n, formatValue(L[n], lang())) : { name: n, unset: true }))
     });
-    if (inCall) {
-      const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
-      blocks.push({ title: `${struct.opMeta[curFrame].name[lang()]}()`, frame: true, active: true, from: `called from line ${fromNo}`, rows: [] });
-    }
+    if (inCall) blocks.push({ title: `${struct.opMeta[curFrame].name[lang()]}()`, active: true, rows: [] });
   }
   if (hasResult) blocks.push({ title: 'Returned', kind: 'returned', rows: [{ name: 'value', value: formatValue(resultVal, lang()) }] });
   return blocks;

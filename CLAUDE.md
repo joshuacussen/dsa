@@ -63,7 +63,7 @@ returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 The watch window (`#watch`, under the visual; Joshua expects a show/hide toggle for it later) replaced
 the variable chips. Blocks: attributes (`self.x` / `x` / camelCase in ERL), the running function's frame
 with parameters and declared `locals` (op metadata, e.g. `locals: ['value']` on pop/dequeue; unassigned
-ones read "not assigned yet"), a callee frame during a call, and Returned. Frames (`frame: true` blocks) are drawn by `watch-view.js` as a vertical **Call stack**, newest on top, each callee tagged "called from line N"; every call made through `call()` gets a frame, so recursion will just stack deeper. Changes since the previous
+ones read "not assigned yet"), a callee frame during a call, and Returned. Changes since the previous
 step are highlighted with the old value (`noteChanges`). Frames are the start of the recursion call-frame
 stack planned for trees.
 
