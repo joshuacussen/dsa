@@ -8,6 +8,9 @@ import assert from 'node:assert/strict';
 import { structures, allImplementations } from '../js/structures/index.js';
 import { listing } from '../js/code-view.js';
 
+// The array-based implementations have a maximum size, an isFull() and drawn slots; the linked ones do not.
+const arrayImplementations = () => allImplementations().filter(({ impl }) => impl.bounded !== false);
+
 function run(op, S, arg) {
   const L = {};
   const g = op.gen(S, L, arg);
@@ -53,7 +56,7 @@ function model(impl, conventionId) {
   };
 }
 
-for (const { key, impl } of allImplementations()) {
+for (const { key, impl } of arrayImplementations()) {
   const n = names(impl);
   for (const [cid, conv] of Object.entries(impl.conventions)) {
     test(`${key} (${cid}) matches a reference model over random operations`, () => {
@@ -216,7 +219,7 @@ test('linear queue never shows an inconsistent picture part way through an opera
 
 test('hidden-code outcome messages do not mention the implementation', () => {
   const leaks = /items\[|front =|rear =|top =|%|\bMOD\b|\bself\b/;
-  for (const { impl } of allImplementations()) {
+  for (const { impl } of arrayImplementations()) {
     for (const conv of Object.values(impl.conventions)) {
       const S = conv.init(3);
       const outcomes = [];
@@ -228,7 +231,7 @@ test('hidden-code outcome messages do not mention the implementation', () => {
 });
 
 test('removing and peeking call isEmpty() as a step-through frame', () => {
-  for (const { key, impl } of allImplementations()) {
+  for (const { key, impl } of arrayImplementations()) {
     const n = names(impl);
     for (const conv of Object.values(impl.conventions)) {
       for (const k of [n.take, 'peek']) {
@@ -254,7 +257,7 @@ test('removing and peeking call isEmpty() as a step-through frame', () => {
 
 test('the listings for removing and peeking contain a call to is_empty', () => {
   const text = (op, lang, style) => listing(op, lang, style).map((l) => l.text).join('\n');
-  for (const { impl } of allImplementations()) {
+  for (const { impl } of arrayImplementations()) {
     const conv = Object.values(impl.conventions)[0];
     for (const k of [names(impl).take, 'peek']) {
       assert.match(text(conv.ops[k], 'py', 'oop'), /if self\.is_empty\(\):/);
@@ -265,7 +268,7 @@ test('the listings for removing and peeking contain a call to is_empty', () => {
 });
 
 test('pushing and enqueuing call isFull() as a step-through frame', () => {
-  for (const { impl } of allImplementations()) {
+  for (const { impl } of arrayImplementations()) {
     for (const conv of Object.values(impl.conventions)) {
       for (const fill of [0, 4]) {                       // not full, then full (size 4)
         const S = conv.init(4);
@@ -285,7 +288,7 @@ test('pushing and enqueuing call isFull() as a step-through frame', () => {
 
 test('the listings for pushing and enqueuing contain a call to is_full', () => {
   const text = (op, lang, style) => listing(op, lang, style).map((l) => l.text).join('\n');
-  for (const { impl } of allImplementations()) {
+  for (const { impl } of arrayImplementations()) {
     for (const conv of Object.values(impl.conventions)) {
       const op = conv.ops[impl.valueOp];
       assert.match(text(op, 'py', 'oop'), /if self\.is_full\(\):/);
@@ -297,7 +300,7 @@ test('the listings for pushing and enqueuing contain a call to is_full', () => {
 
 test('operations are deterministic: replaying one from a copy of its starting state gives identical steps and state', () => {
   // Stepping back works by replaying an operation from the state it started in.
-  for (const { key, impl } of allImplementations()) {
+  for (const { key, impl } of arrayImplementations()) {
     const n = names(impl);
     for (const [cid, conv] of Object.entries(impl.conventions)) {
       const next = rng(99);
@@ -318,9 +321,100 @@ test('operations are deterministic: replaying one from a copy of its starting st
 });
 
 test('pop and dequeue declare the local variable value, push and enqueue take it as a parameter', () => {
-  for (const { impl } of allImplementations()) {
+  for (const { impl } of arrayImplementations()) {
     const n = names(impl);
     assert.deepEqual(impl.opMeta[n.take].locals, ['value']);
     assert.deepEqual(impl.opMeta[n.add].params, ['value']);
+  }
+});
+
+
+/* ---------- linked stack ---------- */
+const linkedStack = structures.stack.implementations.linked;
+const lconv = linkedStack.conventions.default;
+const chainOf = (S) => { const out = []; for (let id = S.head; id !== null; id = S.nodes[id].next) out.push(S.nodes[id].data); return out; };
+
+test('linked stack matches a reference model over random operations (no maximum size)', () => {
+  const next = rng(4242);
+  const S = lconv.init(6);
+  const ref = [];
+  for (let step = 0; step < 600; step++) {
+    const r = next();
+    if (r < 0.45) {
+      const v = String(Math.floor(next() * 99) + 1);
+      assert.ok(!run(lconv.ops.push, S, v).result.error);
+      ref.push(v);
+    } else if (r < 0.75) {
+      const { result } = run(lconv.ops.pop, S);
+      if (ref.length === 0) assert.ok(result.error); else assert.equal(result.ret, ref.pop());
+    } else if (r < 0.9) {
+      const { result } = run(lconv.ops.peek, S);
+      if (ref.length === 0) assert.ok(result.error); else assert.equal(result.ret, ref[ref.length - 1]);
+    } else {
+      assert.equal(run(lconv.ops.isEmpty, S).result.ret, ref.length === 0);
+    }
+    assert.deepEqual(chainOf(S).reverse(), ref, `list after step ${step}`);
+  }
+});
+
+test('linked stack: push links the new node to the old head before moving head; pop leaves the old node unlinked', () => {
+  const S = lconv.init(6);
+  run(lconv.ops.push, S, 'a');
+  const steps = run(lconv.ops.push, S, 'b').steps.map((s) => s.line);
+  assert.deepEqual(steps, ['def', 'new', 'link', 'sethead']);
+  run(lconv.ops.pop, S);
+  assert.deepEqual(chainOf(S), ['a']);
+  assert.equal(Object.keys(S.nodes).length, 2, 'the popped node is kept (drawn faded) until the next operation');
+  run(lconv.ops.push, S, 'c');
+  assert.equal(Object.keys(S.nodes).length, 2, 'and tidied away when the next push starts');
+});
+
+test('linked stack: highlighted lines exist in every language and style, and pop/peek call isEmpty()', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(lconv.ops)) {
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [0, 3]) {
+          const S = lconv.init(5);
+          for (let i = 0; i < fill; i++) run(lconv.ops.push, S, String(i));
+          for (const s of run(def, S, 'v').steps) {
+            const known = s.frame ? new Set(listing(lconv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+            assert.ok(known.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+          }
+        }
+      }
+    }
+  }
+  for (const k of ['pop', 'peek']) {
+    const text = listing(lconv.ops[k], 'py', 'oop').map((l) => l.text).join('\n');
+    assert.match(text, /if self\.is_empty\(\):/);
+    const framed = run(lconv.ops[k], lconv.init(3)).steps.filter((s) => s.frame);
+    assert.ok(framed.length >= 2 && framed.every((s) => s.frame === 'isEmpty'));
+  }
+  assert.equal(lconv.ops.isFull, undefined, 'no isFull() on a linked stack');
+});
+
+test('linked stack: the listings use head and next as the code writes them', () => {
+  const text = (op, lang, style) => listing(lconv.ops[op], lang, style).map((l) => l.text).join('\n');
+  assert.match(text('push', 'py', 'oop'), /new_node = Node\(value\)\n\s*new_node\.next = self\.head\n\s*self\.head = new_node/);
+  assert.match(text('push', 'ocr', 'oop'), /newNode = new Node\(value\)\n\s*newNode\.next = head\n\s*head = newNode/);
+  assert.match(text('pop', 'py', 'proc'), /global head/);
+  assert.match(text('isEmpty', 'ocr', 'proc'), /return head == null/);
+});
+
+test('linked stack is deterministic, and its outcome messages do not mention the implementation', () => {
+  const next = rng(7);
+  const S = lconv.init(4);
+  const leaks = /\.next|\.data|head =|\bself\b/;
+  for (let i = 0; i < 200; i++) {
+    const r = next();
+    const op = r < 0.5 ? 'push' : r < 0.8 ? 'pop' : ['peek', 'isEmpty'][Math.floor(next() * 2)];
+    const arg = op === 'push' ? String(Math.floor(next() * 99)) : undefined;
+    const copy = structuredClone(S);
+    const first = run(lconv.ops[op], S, arg);
+    const again = run(lconv.ops[op], copy, arg);
+    assert.deepEqual(again.steps, first.steps);
+    assert.deepEqual(copy, S);
+    assert.ok(!leaks.test(first.result.msg), first.result.msg);
   }
 });

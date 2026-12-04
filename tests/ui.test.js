@@ -301,9 +301,10 @@ test('every script and the stylesheet is requested with a version, and the page 
 });
 
 /* ---------- implementations: the linear queue ---------- */
-test('implementation selector: queue offers linear and circular, stack has just one so none is shown', async () => {
+test('implementation selector: stack offers array and linked, queue offers linear and circular', async () => {
   const page = await open();
-  assert.equal(await page.locator('#implWrap').isVisible(), false, 'stack: one implementation');
+  assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Array', 'Linked (nodes)']);
+  assert.equal(await page.locator('#h-ds').textContent(), 'Array-based stack', 'array is the default stack');
   await page.click('#nav [data-ds="queue"]');
   assert.equal(await page.locator('#implWrap').isVisible(), true);
   assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Linear (array)', 'Circular (array)']);
@@ -914,4 +915,79 @@ test('call stack card: Space steps on straight after clicking an operation, and 
   assert.equal(await hidden.locator('#stackCard').isVisible(), false);
   assert.equal(await hidden.locator('#showStackWrap').isVisible(), false, 'the URL locks it');
   await hidden.ctx.close();
+});
+
+
+/* ---------- linked stack ---------- */
+const nodeTexts = (page) => page.locator('#stage .node:not(.ghost) .val').allTextContents();
+
+test('linked stack: pushes nodes in front, pops them off, and draws the popped node faded', async () => {
+  const page = await open('ds=stack&impl=linked');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linked stack');
+  assert.equal(await page.locator('#sizeWrap').isVisible(), false, 'no maximum size');
+  assert.equal(await page.locator('#pointerWrap').isVisible(), false, 'no pointer convention');
+  assert.equal(await page.locator('[data-op="isFull"]').count(), 0, 'no is full');
+  for (const v of ['1', '2', '3', '4', '5', '6', '7', '8']) await finishOp(page, 'push', v);   // more than the array's biggest size
+  assert.deepEqual(await nodeTexts(page), ['8', '7', '6', '5', '4', '3', '2', '1']);
+  await finishOp(page, 'pop');
+  assert.equal(await msg(page), 'Popped 8.');
+  assert.deepEqual(await nodeTexts(page), ['7', '6', '5', '4', '3', '2', '1']);
+  assert.equal(await page.locator('#stage .node.ghost').count(), 1, 'the popped node is still drawn, faded');
+  await finishOp(page, 'push', '9');
+  assert.equal(await page.locator('#stage .node.ghost').count(), 0, 'and tidied away by the next operation');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('linked stack: errors on an empty stack, and peek and is empty work', async () => {
+  const page = await open('ds=stack&impl=linked');
+  await finishOp(page, 'pop');
+  assert.equal(await msg(page), 'Exception: Stack underflow');
+  await finishOp(page, 'isEmpty');
+  assert.match(await msg(page), /empty/);
+  await finishOp(page, 'push', 'x');
+  await finishOp(page, 'peek');
+  assert.match(await msg(page), /top item is x/);
+  assert.deepEqual(await nodeTexts(page), ['x']);
+  await page.ctx.close();
+});
+
+test('linked stack: stepping a push shows the new node, the link, then head moving', async () => {
+  const page = await open('ds=stack&impl=linked&code=on&lang=py&style=oop');
+  await finishOp(page, 'push', 'a');
+  await page.fill('#val', 'b');
+  await op(page, 'push');
+  const seen = [];
+  while (await page.locator('#next').isEnabled()) {
+    seen.push({ line: (await page.locator('.ln.active').first().innerText()).replace(/^\d+\s*/, '').trim(), nodes: await page.locator('#stage .node').count(), headRows: await page.locator('#watch .wblock').first().locator('.wval').innerText() });
+    await page.click('#next');
+  }
+  assert.deepEqual(seen.map((s) => s.line), ['def push(self, value):', 'new_node = Node(value)', 'new_node.next = self.head', 'self.head = new_node']);
+  assert.deepEqual(seen.map((s) => s.nodes), [1, 1, 2, 2]);
+  assert.deepEqual(seen.map((s) => s.headRows), ['Node(a)', 'Node(a)', 'Node(a)', 'Node(a)']);
+  assert.equal(await page.locator('#watch .wblock').first().locator('.wval').innerText(), 'Node(b)');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('linked stack: the watch window shows head and new_node in the language and style chosen', async () => {
+  const page = await open('ds=stack&impl=linked&code=on&lang=ocr&style=oop');
+  await op(page, 'push');
+  await page.click('#next'); await page.click('#next');
+  assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wname').allTextContents(), ['head']);
+  assert.deepEqual(await page.locator('#watch .wblock').nth(1).locator('.wname').allTextContents(), ['value', 'newNode']);
+  assert.equal(await page.locator('#watch .wblock').first().locator('.wval').innerText(), 'null', 'an empty head reads null in ERL');
+  await page.ctx.close();
+});
+
+test('linked stack: ?impl=linked picks the stack, and steps back work', async () => {
+  const page = await open('impl=linked&code=on');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linked stack');
+  await finishOp(page, 'push', '5');
+  await page.click('#back');
+  assert.equal(await page.locator('#stage .node').count(), 1, 'the new node is there before head moves');
+  await page.click('#back'); await page.click('#back');
+  assert.equal(await page.locator('#stage .node').count(), 0);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
 });

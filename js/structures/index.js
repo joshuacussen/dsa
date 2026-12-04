@@ -5,11 +5,12 @@
    Each implementation is a descriptor like the ones in stack.js and queue.js. */
 
 import { stack } from './stack.js';
+import { linkedStack } from './linked-stack.js';
 import { queue } from './queue.js';
 import { linearQueue } from './linear-queue.js';
 
 export const structures = {
-  stack: { id: 'stack', nav: 'Stack', defaultImpl: 'array', implementations: { array: stack } },
+  stack: { id: 'stack', nav: 'Stack', defaultImpl: 'array', implementations: { array: stack, linked: linkedStack } },
   queue: { id: 'queue', nav: 'Queue', defaultImpl: 'linear', implementations: { linear: linearQueue, circular: queue } }
 };
 export const STRUCTURE_IDS = Object.keys(structures);

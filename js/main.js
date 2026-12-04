@@ -73,11 +73,12 @@ function buildCode() {
 /* ---------- the watch window ---------- */
 const camel = (k) => k.replace(/_(\w)/g, (x, c) => c.toUpperCase());
 // names as the code writes them: self.max_size, max_size, or maxSize in OCR ERL
+const localName = (k) => (lang() === 'ocr' ? camel(k) : k);
 const attrName = (k) => (lang() === 'ocr' ? camel(k) : style() === 'oop' ? 'self.' + k : k);
 
 function snapshot() {
   const m = new Map();
-  struct.vars(S).forEach(([k, v]) => m.set('a.' + k, String(v)));
+  struct.vars(S).forEach(([k, v]) => m.set('a.' + k, formatValue(v, lang())));
   Object.keys(L).forEach((k) => m.set('l.' + k, formatValue(L[k], lang())));
   return m;
 }
@@ -94,7 +95,7 @@ function watchBlocks(showCode) {
   const row = (key, name, value) => ({ name, value, changed: changed.has(key), old: changed.get(key) });
   const blocks = [{
     title: style() === 'oop' ? 'Attributes' : 'Global variables',
-    rows: struct.vars(S).map(([k, v]) => row('a.' + k, attrName(k), String(v)))
+    rows: struct.vars(S).map(([k, v]) => row('a.' + k, attrName(k), formatValue(v, lang())))
   }];
   const key = at >= 0 ? tl[at].key : null;
   if (showCode && key && !intro) {
@@ -105,7 +106,7 @@ function watchBlocks(showCode) {
       title: `${def.name[lang()]}(${params.join(', ')})`,
       active: !inCall,
       rows: [...params, ...(def.locals || [])].map((n) =>
-        (n in L ? row('l.' + n, n, formatValue(L[n], lang())) : { name: n, unset: true }))
+        (n in L ? row('l.' + n, localName(n), formatValue(L[n], lang())) : { name: localName(n), unset: true }))
     });
     if (inCall) blocks.push({ title: `${struct.opMeta[curFrame].name[lang()]}()`, active: true, rows: [] });
   }
@@ -181,7 +182,8 @@ function applyVisibility() {
   $('#codeSizeWrap').hidden = settings.codesize.locked;
   $('#showCodeWrap').hidden = settings.code.locked;
   $('#showCode').checked = showCode;
-  $('#pointerWrap').hidden = settings[struct.pointerKey].locked;
+  $('#pointerWrap').hidden = !struct.pointerKey || settings[struct.pointerKey].locked;
+  $('#sizeWrap').hidden = !!struct.noSize;
   const opt = struct.options && struct.options[0];
   $('#optionWrap').hidden = !opt || settings[opt.key].locked;
   $('#implWrap').hidden = Object.keys(group.implementations).length < 2 || implSetting.locked;
@@ -400,10 +402,10 @@ function setStructure(dsId, implId) {
   view = struct.createView($('#stage'));
 
   $('#h-ds').textContent = struct.title;
-  $('#pointerLabel').textContent = struct.pointerLabel;
+  $('#pointerLabel').textContent = struct.pointerLabel || '';
   $('#reset').textContent = struct.clearLabel;
   $('#val').setAttribute('aria-label', 'Value to ' + struct.valueOp);
-  $('#pointer').value = settings[struct.pointerKey].value;
+  if (struct.pointerKey) $('#pointer').value = settings[struct.pointerKey].value;
   $$('#nav [data-ds]').forEach((b) => b.setAttribute('aria-current', b.dataset.ds === dsId ? 'page' : 'false'));
 
   const implSel = $('#impl');

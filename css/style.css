@@ -155,3 +155,19 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .callbox h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
 .callbox .code { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* SVG stage (linked structures) */
+.svgstage { display: block; width: 100%; height: auto; margin: 0 auto; overflow: visible; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 17px; }
+.svgstage .cell { fill: var(--panel); stroke: var(--border); stroke-width: 2; }
+.svgstage .cell.data { stroke: var(--accent); fill: var(--accent-soft); }
+.svgstage .cell.next { stroke: var(--accent); }
+.svgstage .ptrcell { stroke: var(--accent); }
+.svgstage .val { fill: var(--text); font-weight: 700; }
+.svgstage .lbl { fill: var(--accent); font-weight: 700; font-size: 14px; }
+.svgstage .dot { fill: var(--accent); }
+.svgstage .arrow { stroke: var(--accent); stroke-width: 2; fill: none; }
+.svgstage .arrowhead { fill: var(--accent); }
+.svgstage .nullmark { stroke: var(--muted); stroke-width: 2; }
+.svgstage .node.fresh .cell { stroke-dasharray: 5 3; }
+.svgstage .node.ghost { opacity: .4; }
+.svgstage .node.hl .cell { fill: var(--hl); }
