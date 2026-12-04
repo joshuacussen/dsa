@@ -12,10 +12,12 @@ OOP or procedural code.
 ES modules do not load from `file://`, so serve the folder:
 
 ```
-python3 -m http.server
+python tools/serve.py
 ```
 
-then open <http://localhost:8000>.
+then open <http://localhost:8000>. (Use `python3` or `py` if `python` is not found. `python -m http.server`
+also works on most machines, but on some Windows setups it serves `.js` files with the wrong type and the
+page stays blank, which is why this script exists.)
 
 ## URL options
 

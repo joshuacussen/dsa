@@ -8,7 +8,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 ## Ground rules
 
 - **No build step.** Plain HTML, CSS and ES modules, so it deploys straight to GitHub Pages.
-- **Serve over HTTP to test locally** (`python3 -m http.server`). ES modules do not load from `file://`.
+- **Serve over HTTP to test locally** (`python tools/serve.py`; plain `python -m http.server` can serve `.js` as text/plain on Windows). ES modules do not load from `file://`.
 - **UK English** in all user-facing text and comments ("visualiser", "colour").
 - Students may be asked to write these implementations themselves, so the **code view must be
   hideable** and hidden-code mode must not leak implementation details (see below).
