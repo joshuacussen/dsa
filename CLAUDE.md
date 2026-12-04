@@ -56,6 +56,22 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 line runs (so the highlighted line is the next to execute) and changes state after the yield. It
 returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 
+## Layout
+
+`.app` is up to 1600px wide. A grid holds the visual card, a draggable divider (`#divider`, keyboard
+accessible, 25%–75%, remembered in `dsv.split`) and the code card; below 860px it stacks. A Zoom
+control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. Joshua uses it both
+projected in lessons and on students' laptops/Chromebooks.
+
+## Decisions for trees (agreed with Joshua, not built yet)
+
+- Trees up to **five levels** (31 nodes) must fit. Draw large structures (trees, linked lists) in a
+  reusable **SVG stage** that scales to fit its container, with zoom/pan if needed; stack and queue
+  keep their current HTML views.
+- Recursive traversals need a **stack of call frames** (the current call panel shows one callee, so
+  it will become a stack of frames that grows as the recursion goes deeper).
+- Also show the tree's **array representation** alongside the tree.
+
 ## Next steps (Joshua's wishes)
 
 1. Queue implementations still to build: linear **shuffle-down** (front fixed at 0, dequeue loops to

@@ -32,6 +32,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | `?lang=python` or `?lang=ocr` | Which language the code is shown in |
 | `?code=off` | Hide the code completely (no toggle) |
 | `?code=on` | Show the code at first (toggle still available) |
+| `?zoom=100`, `125` or `150` | Text and drawing size, for projecting (hides the zoom control) |
 | `?vars=off` | Hide the `top` pointer and variable chips |
 
 Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&vars=off`
@@ -44,6 +45,13 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 - `js/code-view.js` — expands code listings for the chosen language and style
 - `js/settings.js` — URL options and remembered settings
 - `tools/stamp.mjs` — writes the cache-busting versions into `index.html`
+
+## Layout
+
+On a wide screen the visual and the code sit side by side. Drag the divider between them (or focus it
+and use the left and right arrow keys, Shift for bigger steps; double-click or Home resets) to give
+either more room. The position is remembered. Below 860px the panels stack. The Zoom control scales
+everything up for a projector.
 
 ## Deploying
 

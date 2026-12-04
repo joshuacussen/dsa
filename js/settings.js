@@ -9,6 +9,7 @@
    ?lang=python | ocr             which language the code is shown in
    ?code=off                      hide the code completely (no toggle)
    ?code=on                       show the code at first (toggle still available)
+   ?zoom=100 | 125 | 150          text and drawing size (for projecting); hides the zoom control
    ?vars=off                      hide the top pointer and the variable chips
 
    A setting that is fixed by the URL also hides its control, so a link can set a task
@@ -75,6 +76,7 @@ export const settings = {
   style: choice('style', ['oop', 'proc'], 'oop'),
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,
+  zoom: choice('zoom', ['100', '125', '150'], '100'),
   vars: (params.get('vars') || '').toLowerCase() !== 'off'
 };
 
@@ -83,3 +85,7 @@ export function update(key, value) {
   s.value = value;
   if (!s.locked && !s.fromUrl) write(key, key === 'code' ? (value ? 'on' : 'off') : value);
 }
+
+/** Remember a value that is not one of the choices above (such as the divider position). */
+export function stored(key) { return read(key); }
+export function store(key, value) { write(key, String(value)); }

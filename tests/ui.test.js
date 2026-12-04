@@ -454,3 +454,98 @@ test('operation listings never use a bare size', async () => {
     }
   }
 });
+
+/* ---------- layout: wider app, draggable divider, zoom ---------- */
+async function openWide(query = 'code=on', width = 1400) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url + '?' + query);
+  await page.waitForSelector('#opBtns button');
+  page.errors = errors; page.ctx = ctx;
+  return page;
+}
+const widths = async (page) => ({
+  left: (await page.locator('section.card').first().boundingBox()).width,
+  right: (await page.locator('#codeCard').boundingBox()).width
+});
+
+test('layout: the app uses a wide screen and the divider is only there when code is shown', async () => {
+  const page = await openWide('code=on', 1600);
+  assert.ok((await page.locator('.app').boundingBox()).width > 1400, 'app is wider than the old 1120px cap');
+  assert.equal(await page.locator('#divider').isVisible(), true);
+  await page.uncheck('#showCode');
+  assert.equal(await page.locator('#divider').isVisible(), false);
+  await page.ctx.close();
+});
+
+test('layout: dragging the divider resizes the panels, within limits', async () => {
+  const page = await openWide();
+  const before = await widths(page);
+  const d = await page.locator('#divider').boundingBox();
+  const y = d.y + d.height / 2, x = d.x + d.width / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x + 150, y, { steps: 5 }); await page.mouse.up();
+  const after = await widths(page);
+  assert.ok(Math.abs(after.left - before.left - 150) < 6, `left grew by ${after.left - before.left}`);
+  assert.ok(Math.abs(before.right - after.right - 150) < 6, 'right shrank by the same amount');
+
+  // dragged far off to either side it stops at a quarter and three quarters
+  const d2 = await page.locator('#divider').boundingBox();
+  await page.mouse.move(d2.x + 8, d2.y + 100); await page.mouse.down();
+  await page.mouse.move(1390, d2.y + 100, { steps: 5 }); await page.mouse.up();
+  let w = await widths(page);
+  assert.ok(w.left / (w.left + w.right) < 0.76 && w.left / (w.left + w.right) > 0.7, 'at most about 75%');
+  const d3 = await page.locator('#divider').boundingBox();
+  await page.mouse.move(d3.x + 8, d3.y + 100); await page.mouse.down();
+  await page.mouse.move(5, d3.y + 100, { steps: 5 }); await page.mouse.up();
+  w = await widths(page);
+  assert.ok(w.left / (w.left + w.right) > 0.24 && w.left / (w.left + w.right) < 0.3, 'at least about 25%');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('layout: the divider works from the keyboard, double-click resets it, and it is remembered', async () => {
+  const page = await openWide();
+  const start = await widths(page);
+  await page.focus('#divider');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  const wider = await widths(page);
+  assert.ok(wider.left > start.left + 40, 'right arrow gives the visual more room');
+  assert.equal(await page.locator('#divider').getAttribute('aria-valuenow'), '56');
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.ok(Math.abs((await widths(page)).left - wider.left) < 3, 'remembered after a reload');
+  await page.locator('#divider').dblclick();
+  assert.ok(Math.abs((await widths(page)).left - start.left) < 3, 'double-click goes back to the middle');
+  await page.ctx.close();
+});
+
+test('layout: on a narrow screen the panels stack and there is no divider', async () => {
+  const page = await openWide('code=on', 700);
+  assert.equal(await page.locator('#divider').isVisible(), false);
+  const a = await page.locator('section.card').first().boundingBox();
+  const b = await page.locator('#codeCard').boundingBox();
+  assert.ok(b.y > a.y + a.height - 1, 'code is below the visual');
+  assert.ok(Math.abs(a.width - b.width) < 2, 'both use the full width');
+  await page.ctx.close();
+});
+
+test('zoom: the zoom control scales the page and is remembered; ?zoom= fixes it and hides the control', async () => {
+  let page = await open();
+  const base = (await page.locator('section.card').first().boundingBox()).height;
+  await page.selectOption('#zoom', '150');
+  assert.equal(await page.evaluate(() => document.documentElement.style.zoom), '1.5');
+  assert.ok((await page.locator('section.card').first().boundingBox()).height > base * 1.2, 'content is bigger');
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await page.locator('#zoom').inputValue(), '150');
+  await page.ctx.close();
+
+  page = await open('zoom=125');
+  assert.equal(await page.locator('#zoomWrap').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.documentElement.style.zoom), '1.25');
+  await page.ctx.close();
+});

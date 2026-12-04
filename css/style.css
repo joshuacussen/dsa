@@ -16,7 +16,7 @@ body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.app { max-width: 1120px; margin: 0 auto; padding: 16px; }
+.app { max-width: 1600px; margin: 0 auto; padding: 16px; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 16px; }
 h1 { font-size: 1.35rem; margin: 0; letter-spacing: -0.01em; }
 nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
@@ -29,9 +29,18 @@ nav button:disabled { opacity: .55; cursor: not-allowed; }
   header h1 { flex: 1; }
   header nav { order: 3; flex-basis: 100%; }
 }
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px; align-items: start; }
-.grid.no-code { grid-template-columns: minmax(0, 640px); justify-content: center; }
-@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.grid { display: grid; grid-template-columns: var(--cols, minmax(0, 1fr) 16px minmax(0, 1fr)); gap: 0; align-items: start; }
+.grid.no-code { grid-template-columns: minmax(0, 1100px); justify-content: center; }
+@media (max-width: 860px) {
+  .grid { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+  .divider { display: none; }
+}
+
+/* The draggable divider between the visual and the code */
+.divider { align-self: stretch; position: relative; cursor: col-resize; touch-action: none; outline: none; }
+.divider::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--border); transition: background .15s; }
+.divider:hover::before, .divider.dragging::before, .divider:focus-visible::before { background: var(--accent); }
+body.resizing { cursor: col-resize; user-select: none; }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
 .card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }

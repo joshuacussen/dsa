@@ -1,4 +1,4 @@
-import { settings, update, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
+import { settings, update, stored, store, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
 import { structures, STRUCTURE_IDS, conventionFor } from './structures/index.js';
 import { Runner } from './engine.js';
 import { listing, renderListing, setActive, formatValue } from './code-view.js';
@@ -113,6 +113,8 @@ function applyVisibility() {
   $('#codeCard').hidden = !showCode;
   $('#steps').hidden = !showCode;
   $('#grid').classList.toggle('no-code', !showCode);
+  $('#divider').hidden = !showCode;
+  $('#zoomWrap').hidden = settings.zoom.locked;
   $('#showCodeWrap').hidden = settings.code.locked;
   $('#showCode').checked = showCode;
   $('#pointerWrap').hidden = settings[struct.pointerKey].locked;
@@ -301,6 +303,62 @@ function setStructure(dsId, implId) {
   });
   resetState();
 }
+
+/* ---------- layout: draggable divider and zoom ---------- */
+const SPLIT_MIN = 0.25, SPLIT_MAX = 0.75, SPLIT_DEFAULT = 0.5;
+let split = Number(stored('split'));
+if (!(split >= SPLIT_MIN && split <= SPLIT_MAX)) split = SPLIT_DEFAULT;
+
+function applySplit() {
+  split = Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, split));
+  $('#grid').style.setProperty('--cols', `minmax(0, ${split}fr) 16px minmax(0, ${1 - split}fr)`);
+  $('#divider').setAttribute('aria-valuenow', String(Math.round(split * 100)));
+}
+
+(function initDivider() {
+  const div = $('#divider');
+  const grid = $('#grid');
+  const move = (e) => {
+    const r = grid.getBoundingClientRect();
+    split = (e.clientX - r.left - 8) / (r.width - 16);
+    applySplit();
+  };
+  div.addEventListener('pointerdown', (e) => {
+    div.setPointerCapture(e.pointerId);
+    div.classList.add('dragging');
+    document.body.classList.add('resizing');
+    move(e);
+  });
+  div.addEventListener('pointermove', (e) => { if (div.hasPointerCapture(e.pointerId)) move(e); });
+  const end = (e) => {
+    if (!div.hasPointerCapture(e.pointerId)) return;
+    div.releasePointerCapture(e.pointerId);
+    div.classList.remove('dragging');
+    document.body.classList.remove('resizing');
+    store('split', split);
+  };
+  div.addEventListener('pointerup', end);
+  div.addEventListener('pointercancel', end);
+  div.addEventListener('dblclick', () => { split = SPLIT_DEFAULT; applySplit(); store('split', split); });
+  div.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 0.1 : 0.03;
+    if (e.key === 'ArrowLeft') split -= step;
+    else if (e.key === 'ArrowRight') split += step;
+    else if (e.key === 'Home') split = SPLIT_DEFAULT;
+    else return;
+    e.preventDefault();
+    applySplit();
+    store('split', split);
+  });
+  applySplit();
+})();
+
+function applyZoom(z) {
+  document.documentElement.style.zoom = z === '100' ? '' : String(Number(z) / 100);
+  $('#zoom').value = z;
+}
+$('#zoom').addEventListener('change', (e) => { update('zoom', e.target.value); applyZoom(e.target.value); });
+applyZoom(settings.zoom.value);
 
 /* ---------- init ---------- */
 (function init() {
