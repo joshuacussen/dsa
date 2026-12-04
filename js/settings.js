@@ -6,7 +6,7 @@
    ?rear=last-item | next-free    which convention the queue's rear pointer uses
    ?empty=keep | reset            linear queue: what happens to the pointers when it empties
    ?style=oop | procedural        how the code is written
-   ?lang=python | ocr             which language the code is shown in
+   ?lang=python | ocr (or erl)             which language the code is shown in
    ?code=off                      hide the code completely (no toggle)
    ?code=on                       show the code at first (toggle still available)
    ?zoom=100 | 125 | 150          text and drawing size (for projecting); hides the zoom control
@@ -19,6 +19,7 @@ const params = new URLSearchParams(location.search);
 
 const ALIASES = {
   python: 'py',
+  erl: 'ocr',
   procedural: 'proc',
   procedure: 'proc',
   object: 'oop',

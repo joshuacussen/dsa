@@ -4,7 +4,7 @@ Interactive, browser-based visualisations for teaching data structures (and, lat
 No build step: plain HTML, CSS and JavaScript modules.
 
 Currently: an **array-based stack**, a **circular queue** and a **linear queue** (moving pointers), each with
-two pointer conventions (`top` or `rear` = last item or next free slot), Python or OCR pseudocode, and
+two pointer conventions (`top` or `rear` = last item or next free slot), Python or OCR ERL (Exam Reference Language), and
 OOP or procedural code.
 
 ## Running locally
@@ -31,7 +31,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |
 | `?empty=keep` or `?empty=reset` | Linear queue: whether the pointers go back to the start when it empties |
 | `?style=oop` or `?style=procedural` | How the code is written |
-| `?lang=python` or `?lang=ocr` | Which language the code is shown in |
+| `?lang=python` or `?lang=ocr` (`erl` also works) | Which language the code is shown in |
 | `?code=off` | Hide the code completely (no toggle) |
 | `?code=on` | Show the code at first (toggle still available) |
 | `?zoom=100`, `125` or `150` | Text and drawing size, for projecting (hides the zoom control) |

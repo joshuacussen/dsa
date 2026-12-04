@@ -12,7 +12,7 @@ export const OP_META = {
 };
 
 /** The line that signals an error. OCR's reference language has no exception syntax,
- *  so the pseudocode uses `throw`; change the text here to change it everywhere. */
+ *  so the ERL listing uses `throw`; change the text here to change it everywhere. */
 export const RAISE = (message) => ({
   py: `raise Exception("${message}")`,
   ocr: `throw "${message}"`

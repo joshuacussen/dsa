@@ -54,7 +54,7 @@ for (const [ds, add, take, conv] of [
 ]) {
   for (const pointer of ['last-item', 'next-free']) {
     test(`${ds}/${pointer}: code hidden runs instantly and describes outcomes only`, async () => {
-      const page = await open(`ds=${ds}&${conv}=${pointer}`);
+      const page = await open(`ds=${ds}&impl=circular&${conv}=${pointer}`);
       assert.equal(await page.locator('#codeCard').isVisible(), false);
       assert.equal(await page.locator('#steps').isVisible(), false);
 
@@ -86,7 +86,7 @@ test('stack: fills, overflows, empties, underflows', async () => {
 });
 
 test('queue: first in, first out, and the queue wraps round the array', async () => {
-  const page = await open('ds=queue&rear=last-item');
+  const page = await open('ds=queue&impl=circular&rear=last-item');
   await page.selectOption('#size', '3');
   for (const v of ['a', 'b', 'c']) await finishOp(page, 'enqueue', v);
   await finishOp(page, 'enqueue', 'z');
@@ -106,7 +106,7 @@ test('queue: first in, first out, and the queue wraps round the array', async ()
 });
 
 test('queue: front and rear labels are drawn under the right slots', async () => {
-  const page = await open('ds=queue&rear=next-free');
+  const page = await open('ds=queue&impl=circular&rear=next-free');
   await finishOp(page, 'enqueue', '1');
   await finishOp(page, 'enqueue', '2');
   const labels = await page.locator('.qslot .ptr').allInnerTexts();
@@ -124,7 +124,7 @@ for (const [ds, add, conv, firstLine] of [
     for (const lang of ['python', 'ocr']) {
       for (const style of ['oop', 'procedural']) {
         test(`${ds}/${pointer}/${lang}/${style}: stepping always highlights exactly one line`, async () => {
-          const page = await open(`ds=${ds}&${conv}=${pointer}&lang=${lang}&style=${style}&code=on`);
+          const page = await open(`ds=${ds}&impl=circular&${conv}=${pointer}&lang=${lang}&style=${style}&code=on`);
           await page.check('#showCode').catch(() => {});       // already on; harmless
           assert.ok(await page.locator('#codeCard').isVisible());
           for (const name of await page.locator('[data-op]').evaluateAll((bs) => bs.map((b) => b.dataset.op))) {
@@ -146,19 +146,19 @@ for (const [ds, add, conv, firstLine] of [
 }
 
 test('queue code: Python OOP uses self., MOD appears only in OCR, procedural declares globals', async () => {
-  let page = await open('ds=queue&rear=last-item&lang=python&style=oop&code=on');
+  let page = await open('ds=queue&impl=circular&rear=last-item&lang=python&style=oop&code=on');
   let code = await page.locator('#code').innerText();
   assert.match(code, /self\.rear = \(self\.rear \+ 1\) % self\.max_size/);
   await page.ctx.close();
 
-  page = await open('ds=queue&rear=last-item&lang=python&style=procedural&code=on');
+  page = await open('ds=queue&impl=circular&rear=last-item&lang=python&style=procedural&code=on');
   code = await page.locator('#code').innerText();
   assert.match(code, /global rear, length/);
   await page.click('[data-view="dequeue"]');
   assert.match(await page.locator('#code').innerText(), /global front, length/);
   await page.ctx.close();
 
-  page = await open('ds=queue&rear=next-free&lang=ocr&style=procedural&code=on');
+  page = await open('ds=queue&impl=circular&rear=next-free&lang=ocr&style=procedural&code=on');
   code = await page.locator('#code').innerText();
   assert.match(code, /rear = \(rear \+ 1\) MOD maxSize/);
   assert.doesNotMatch(code, /%/);
@@ -168,7 +168,7 @@ test('queue code: Python OOP uses self., MOD appears only in OCR, procedural dec
 test('queue code: the order of steps follows the convention', async () => {
   const order = {};
   for (const pointer of ['last-item', 'next-free']) {
-    const page = await open(`ds=queue&rear=${pointer}&lang=python&style=oop&code=on`);
+    const page = await open(`ds=queue&impl=circular&rear=${pointer}&lang=python&style=oop&code=on`);
     await page.fill('#val', '4');
     await op(page, 'enqueue');
     const seen = [];
@@ -190,7 +190,7 @@ test('navigation switches structure, keeps language and style, and resets state'
   assert.equal(await page.locator('#h-ds').textContent(), 'Array-based stack');
   await finishOp(page, 'push', '3');
   await page.click('#nav [data-ds="queue"]');
-  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
   assert.deepEqual(await live(page), []);
   assert.ok(await page.locator('[data-op="enqueue"]').count());
   assert.equal(await page.locator('[data-op="push"]').count(), 0);
@@ -206,12 +206,12 @@ test('navigation switches structure, keeps language and style, and resets state'
 test('?ds= fixes the structure and hides the navigation buttons', async () => {
   const page = await open('ds=queue');
   assert.equal(await page.locator('#nav [data-ds]').first().isVisible(), false);
-  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue', 'linear is the default queue');
   await page.ctx.close();
 });
 
 test('?rear= locks the queue convention and hides its control; ?top= does not affect the queue', async () => {
-  const page = await open('ds=queue&rear=next-free&top=last-item');
+  const page = await open('ds=queue&impl=circular&rear=next-free&top=last-item');
   assert.equal(await page.locator('#pointerWrap').isVisible(), false);
   await finishOp(page, 'enqueue', '1');
   assert.deepEqual(await chips(page), { front: '0', rear: '1', length: '1', max_size: '6' });
@@ -232,7 +232,7 @@ for (const [ds, take, callee, pyName] of [
   ['stack', 'push', 'isFull', 'is_full'], ['queue', 'enqueue', 'isFull', 'is_full']
 ]) {
   test(`${ds}: ${take} shows ${pyName}() in its own panel while it runs, then hides it`, async () => {
-    const page = await open(`ds=${ds}&lang=python&style=oop&code=on`);
+    const page = await open(`ds=${ds}&impl=circular&lang=python&style=oop&code=on`);
     await page.click(`[data-op="${take}"]`);
     const seen = [];
     while (await page.locator('#next').isEnabled()) {
@@ -305,12 +305,13 @@ test('implementation selector: queue offers linear and circular, stack has just 
   await page.click('#nav [data-ds="queue"]');
   assert.equal(await page.locator('#implWrap').isVisible(), true);
   assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Linear (array)', 'Circular (array)']);
-  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue', 'circular is the default');
-  await page.selectOption('#impl', 'linear');
-  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue', 'linear is the default');
   assert.equal(await page.locator('#optionWrap').isVisible(), true, 'linear has a "when it empties" option');
   await page.selectOption('#impl', 'circular');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue');
   assert.equal(await page.locator('#optionWrap').isVisible(), false);
+  await page.selectOption('#impl', 'linear');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });
@@ -332,10 +333,10 @@ test('?impl= that does not belong to the structure is ignored', async () => {
 test('the implementation choice is remembered per structure', async () => {
   const page = await open();
   await page.click('#nav [data-ds="queue"]');
-  await page.selectOption('#impl', 'linear');
+  await page.selectOption('#impl', 'circular');
   await page.reload();
   await page.waitForSelector('#opBtns button');
-  assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue');
   await page.ctx.close();
 });
 
@@ -420,7 +421,7 @@ test('linear queue with reset: dequeue calls isEmpty() a second time, from the s
   await page.ctx.close();
 });
 
-/* ---------- naming: the capacity is max_size (maxSize in OCR pseudocode) ---------- */
+/* ---------- naming: the capacity is max_size (maxSize in OCR ERL) ---------- */
 test('the capacity is called max_size in Python and maxSize in OCR, everywhere it appears', async () => {
   for (const [query, namePattern, chip] of [
     ['lang=python&style=oop', /self\.max_size/, 'max_size'],
@@ -428,7 +429,7 @@ test('the capacity is called max_size in Python and maxSize in OCR, everywhere i
     ['lang=ocr&style=oop', /maxSize/, 'maxSize'],
     ['lang=ocr&style=procedural', /global maxSize = 6/, 'maxSize']
   ]) {
-    for (const ds of ['stack', 'queue']) {
+    for (const ds of ['stack', 'queue&impl=linear', 'queue&impl=circular']) {
       const page = await open(`ds=${ds}&code=on&${query}`);
       await page.click('[data-view="setup"]');
       const setup = await page.locator('#code').innerText();
@@ -442,7 +443,7 @@ test('the capacity is called max_size in Python and maxSize in OCR, everywhere i
 });
 
 test('operation listings never use a bare size', async () => {
-  for (const [ds, ops] of [['stack', ['push', 'isFull']], ['queue', ['enqueue', 'dequeue', 'isFull']]]) {
+  for (const [ds, ops] of [['stack', ['push', 'isFull']], ['queue&impl=linear', ['enqueue', 'dequeue', 'isFull']], ['queue&impl=circular', ['enqueue', 'dequeue', 'isFull']]]) {
     for (const lang of ['python', 'ocr']) {
       const page = await open(`ds=${ds}&code=on&lang=${lang}`);
       for (const k of ops) {
@@ -548,4 +549,15 @@ test('zoom: the zoom control scales the page and is remembered; ?zoom= fixes it 
   assert.equal(await page.locator('#zoomWrap').isVisible(), false);
   assert.equal(await page.evaluate(() => document.documentElement.style.zoom), '1.25');
   await page.ctx.close();
+});
+
+test('the OCR language option is called OCR ERL, and ?lang=erl works as well as ?lang=ocr', async () => {
+  let page = await open('code=on');
+  assert.equal((await page.locator('#langSeg button').allInnerTexts()).join('|'), 'Python|OCR ERL');
+  await page.ctx.close();
+  for (const q of ['lang=erl', 'lang=ocr']) {
+    page = await open(`${q}&code=on`);
+    assert.match(await page.locator('#code').innerText(), /endprocedure|endfunction/, q);
+    await page.ctx.close();
+  }
 });

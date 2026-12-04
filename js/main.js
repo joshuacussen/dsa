@@ -78,7 +78,7 @@ function render() {
     c.textContent = text;
     vars.appendChild(c);
   };
-  // chips use the names the code uses: max_size in Python, maxSize in OCR pseudocode
+  // chips use the names the code uses: max_size in Python, maxSize in OCR ERL
   const chipName = (k) => (lang() === 'ocr' ? k.replace(/_(\w)/g, (m, c) => c.toUpperCase()) : k);
   struct.vars(S).forEach(([k, v]) => add(chipName(k) + ' = ' + v));
   if (showCode) Object.keys(L).forEach((k) => add(k + ' = ' + formatValue(L[k], lang())));

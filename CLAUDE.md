@@ -30,7 +30,7 @@ Variants, all rendered from the same data:
   orders, and the step-through follows the real order.
 - **Style** (rendering only): OOP or procedural. Python OOP uses `self.`; procedural Python adds
   `global top` where `top` is assigned.
-- **Language** (rendering only): Python or OCR pseudocode.
+- **Language** (rendering only): Python or OCR ERL (Exam Reference Language; the URL value is still `ocr`, and `erl` is accepted too).
 - Errors are **raised as exceptions** (`raise Exception("Stack overflow")`). OCR's reference
   language has no exception syntax, so the pseudocode uses `throw "Stack overflow"` (my invention;
   change it in `RAISE` in `js/structures/stack-shared.js`).
@@ -99,7 +99,7 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 - **Run `npm run stamp` after editing any file under `js/` or `css/`.** It rewrites the import map and `?v=` hashes in `index.html` (cache busting for GitHub Pages' ~10 minute cache). `npm test` fails if it is stale. Never edit that block by hand.
 
 - Circular queue: Joshua teaches tracking the number of items in a `length` attribute, so that is the full/empty method used.
-- Naming: the capacity is `max_size` in Python and `maxSize` in OCR pseudocode (Joshua's choice; `size` alone is no longer used in listings, messages or chips). The JS state field is still `S.size`, and the "Size" selector keeps its label. Variable chips switch to camelCase when OCR is selected.
+- Naming: the capacity is `max_size` in Python and `maxSize` in OCR ERL (Joshua's choice; `size` alone is no longer used in listings, messages or chips). The JS state field is still `S.size`, and the "Size" selector keeps its label. Variable chips switch to camelCase when OCR is selected.
 - Linear queue has no `length`: empty is `rear < front` (last-item) or `front == rear` (next-free); full is rear at the end of the array even when slots behind `front` are free (drawn hatched, kind `wasted`). `empty=reset` puts both pointers back to the start when the queue empties.
 - Operations call each other as step-through frames (`call()` in `structures/call.js`): pop, peek and dequeue call `is_empty()`, push and enqueue call `is_full()`; the callee's listing shows in a panel under the code.
 - Circular queue state keeps a `live` array (drawing aid) so slots turn live/ghost at the right step; queue `length` distinguishes full from empty. OCR uses `MOD`, Python `%`.
