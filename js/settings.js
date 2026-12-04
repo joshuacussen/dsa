@@ -89,7 +89,7 @@ else if (animParam === 'on') anim = { value: true, locked: true };
 else anim = { value: read('anim') !== 'off', locked: false };
 
 export const settings = {
-  ds: choice('ds', ['stack', 'queue'], 'stack'),
+  ds: choice('ds', ['stack', 'queue', 'tree'], 'stack'),
   top: choice('top', ['last-item', 'next-free'], 'last-item'),
   rear: choice('rear', ['last-item', 'next-free'], 'last-item'),
   empty: choice('empty', ['keep', 'reset'], 'keep'),

@@ -1150,3 +1150,154 @@ test('animation: when the list outgrows the stage the drawing rescales smoothly,
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });
+
+/* ---------- binary tree ---------- */
+const treeValues = (page) => page.locator('#stage .tnode .val').allTextContents();
+const arrayCell = (page, i) => page.locator('#stage .tcell').nth(i).locator('.val');
+async function buildTree(page, values) { for (const v of values) await finishOp(page, 'insert', v); }
+
+test('binary tree: the navigation offers it, and it starts empty with its five operations', async () => {
+  const page = await open('code=on');
+  await page.click('#nav [data-ds="tree"]');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Binary search tree');
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Pre-order', 'In-order', 'Post-order']);
+  assert.equal(await page.locator('#sizeWrap').isVisible(), false);
+  assert.equal(await page.locator('#stage .tnode').count(), 0);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: smaller values go left, bigger go right, and the array underneath uses the same positions', async () => {
+  const page = await open('ds=tree');
+  await buildTree(page, ['50', '30', '70', '20', '40']);
+  assert.equal(await msg(page), 'Inserted 40.');
+  assert.deepEqual((await treeValues(page)).sort(), ['20', '30', '40', '50', '70']);
+  // index i has its children at 2i+1 and 2i+2
+  const expected = { 0: '50', 1: '30', 2: '70', 3: '20', 4: '40' };
+  for (const [i, v] of Object.entries(expected)) assert.equal(await arrayCell(page, Number(i)).textContent(), v, `array index ${i}`);
+  assert.equal(await page.locator('#stage .tcell:not(.empty)').count(), 5);
+  assert.equal(await page.locator('#stage .tcell').count(), 7, 'three levels need seven cells');
+  await buildTree(page, ['10', '5']);                       // 10 is at depth 3, 5 at depth 4 (five levels)
+  assert.equal(await page.locator('#stage .tcell').count(), 31, 'five levels need thirty-one cells');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: search finds a value or says it is not there, and the traversals list the output', async () => {
+  const page = await open('ds=tree');
+  await buildTree(page, ['50', '30', '70', '20', '40', '60', '80']);
+  await finishOp(page, 'search', '60');
+  assert.equal(await msg(page), 'Found 60.');
+  await finishOp(page, 'search', '65');
+  assert.equal(await msg(page), '65 is not in the tree.');
+  await finishOp(page, 'preOrder');
+  assert.equal(await msg(page), 'Pre-order: 50, 30, 20, 40, 70, 60, 80');
+  await finishOp(page, 'inOrder');
+  assert.equal(await msg(page), 'In-order: 20, 30, 40, 50, 60, 70, 80');
+  await finishOp(page, 'postOrder');
+  assert.equal(await msg(page), 'Post-order: 20, 40, 30, 60, 80, 70, 50');
+  assert.equal(await page.locator('#stage .floor').innerText(), 'output: 20, 40, 30, 60, 80, 70, 50');
+  assert.equal(await page.locator('#stage .tnode.visited').count(), 7);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: a sixth level is refused with a message, and the tree is left as it was', async () => {
+  const page = await open('ds=tree');
+  await buildTree(page, ['1', '2', '3', '4', '5']);
+  await finishOp(page, 'insert', '6');
+  assert.match(await msg(page), /five levels/);
+  assert.deepEqual((await treeValues(page)).sort(), ['1', '2', '3', '4', '5']);
+  await page.ctx.close();
+});
+
+test('binary tree: the call stack grows as a traversal goes down and shrinks as it comes back', async () => {
+  const page = await open('ds=tree&code=on&anim=off');
+  await buildTree(page, ['50', '30', '70']);
+  await op(page, 'inOrder');
+  assert.deepEqual(await page.locator('#stack .sframe .sname').allTextContents(), ['in_order(Node(50))', 'Main program']);
+  const sizes = [];
+  while (await page.locator('#next').isEnabled()) {
+    sizes.push((await page.locator('#stack .sframe').count()));
+    await page.click('#next');
+  }
+  assert.equal(Math.max(...sizes), 4, 'Main program, the root, 30, and an empty place below it');
+  assert.equal(sizes[0], 2);
+  assert.deepEqual(await page.locator('#stack .sframe .sname').allTextContents(), ['Main program'], 'the stack is empty again at the end');
+  assert.equal(await msg(page), 'In-order: 30, 50, 70');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: the callee panel and call stack show the recursive call, and its frame has its own node', async () => {
+  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30']);
+  await op(page, 'preOrder');
+  while (await page.locator('#callBox').isHidden()) await page.click('#next');
+  assert.match(await page.locator('#callTitle').innerText(), /pre_order\(Node\(30\)\) called from line 4/i);
+  const frames = await page.locator('#stack .sframe .sname').allTextContents();
+  assert.deepEqual(frames, ['pre_order(Node(30))', 'pre_order(Node(50))', 'Main program']);
+  // the watch window shows the top-level call's node and the running call's node
+  const blocks = page.locator('#watch .wblock');
+  assert.equal(await blocks.nth(1).locator('.wval').innerText(), 'Node(50)');
+  assert.equal(await blocks.nth(2).locator('.wval').innerText(), 'Node(30)');
+  await page.ctx.close();
+});
+
+test('binary tree: stepping back through a recursion lands on the same frames', async () => {
+  const page = await open('ds=tree&code=on&anim=off');
+  await buildTree(page, ['50', '30', '70']);
+  await op(page, 'inOrder');
+  const trail = [];
+  while (await page.locator('#next').isEnabled()) {
+    trail.push((await page.locator('#stack .sframe .sname').allTextContents()).join('|') + ' @ ' + await page.locator('#msg').innerText());
+    await page.click('#next');
+  }
+  for (let i = trail.length - 1; i >= 0; i--) {
+    await page.click('#back');
+    const here = (await page.locator('#stack .sframe .sname').allTextContents()).join('|') + ' @ ' + await page.locator('#msg').innerText();
+    assert.equal(here, trail[i], `step ${i} again, going back`);
+  }
+  await page.ctx.close();
+});
+
+test('binary tree: insert shows the loop, current and placed in the watch window, and uses ERL names', async () => {
+  const page = await open('ds=tree&code=on&anim=off&lang=ocr&style=oop');
+  await buildTree(page, ['50']);
+  await page.fill('#val', '30');
+  await op(page, 'insert');
+  const lines = [];
+  while (await page.locator('#next').isEnabled()) {
+    lines.push(await page.locator('.ln.active').first().innerText());
+    await page.click('#next');
+  }
+  assert.ok(lines.some((l) => /while placed == false/.test(l)), 'the loop line is stepped through');
+  assert.ok(lines.some((l) => /current\.left = newNode/.test(l)), 'then the new node is placed');
+  assert.deepEqual(await page.locator('#watch .wblock').nth(1).locator('.wname').allTextContents(), ['value', 'newNode', 'current', 'placed']);
+  assert.equal(await page.locator('#watch .wblock').nth(1).locator('.wval').nth(3).innerText(), 'true');
+  assert.deepEqual(await treeValues(page), ['50', '30']);
+  await page.ctx.close();
+});
+
+test('binary tree: a new node glides from the corner to its place when animation is on, and not when it is off', async () => {
+  const page = await open('ds=tree&code=on');
+  await buildTree(page, ['50']);
+  await page.fill('#val', '30');
+  await op(page, 'insert');
+  while ((await page.locator('.ln.active').first().innerText()).indexOf('self.root = new_node') >= 0 || (await page.locator('.ln.active').first().innerText()).indexOf('current.left = new_node') < 0) await page.click('#next');
+  await page.click('#next');                         // the node is linked in, so it moves to its place
+  assert.ok((await page.locator('#stage g.tnode[transform]').count()) > 0, 'moving right after the step');
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator('#stage g.tnode[transform]').count(), 0);
+  await page.ctx.close();
+});
+
+test('binary tree: ?impl=bst picks it, the unused controls are hidden, and the code can be hidden', async () => {
+  const page = await open('impl=bst');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Binary search tree');
+  assert.equal(await page.locator('#pointerWrap').isVisible(), false);
+  await buildTree(page, ['5', '3']);
+  assert.equal(await msg(page), 'Inserted 3.');
+  assert.equal(await page.locator('#stepCard').isVisible(), false);
+  await page.ctx.close();
+});

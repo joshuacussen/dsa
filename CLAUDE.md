@@ -17,7 +17,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 
 ## Current state
 
-Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. Nav entries for Tree and Binary tree exist but are disabled.
+Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. A **binary search tree** (nav "Binary tree", `?ds=tree`) is built; the general "Tree" nav entry stays disabled.
 
 Three levels: a *structure* (stack, queue) has *implementations* (queue: linear, circular), and an
 implementation has *conventions*. The nav picks the structure, an Implementation selector picks the
@@ -137,3 +137,7 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 - GitHub Pages must be enabled manually (Settings → Pages → `main`, root).
 - A step's highlighted line is the one *about to* run; state shown with it is the state before it runs.
 - After a pop, the old value stays in the array and is drawn faded ("ghost"), deliberately.
+
+## Binary tree notes
+
+`structures/binary-tree.js` (descriptor `bst`) and `js/tree-view.js` (`TreeView` on the SVG stage). Ops: insert, search (iterative, with `while`), and recursive pre/in/post-order. State `{ root, nextId, nodes: {id: {id, data, left, right}}, fresh, output, visited }`. Layout uses fixed slots (children of index i at 2i+1 and 2i+2), so the array drawn underneath matches the tree. Depth is capped at five levels (`MAX_DEPTH = 4`); an insert below that raises an error step and the unplaced node is discarded. **Recursion:** `call()` nests, so each step has `frames` (outermost first) plus the innermost `frame`/`from`/`args`; main.js keeps `curFrames` and the call stack card lists them. Traversal ops have `rootArg: true` (main.js passes `S.root`), and descriptors may supply `argText(S, key, a, lang)` for frame names such as `in_order(Node(50))`. **Delete is not built yet.**

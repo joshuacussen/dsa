@@ -6,9 +6,10 @@
    plain names. */
 
 const KW = {
-  py: ['def', 'if', 'else', 'return', 'raise', 'None', 'class', 'global'],
+  py: ['def', 'if', 'elif', 'else', 'return', 'raise', 'None', 'True', 'False', 'class', 'global', 'while', 'not', 'is', 'print'],
   ocr: ['procedure', 'endprocedure', 'function', 'endfunction', 'if', 'then', 'else', 'endif',
-        'return', 'throw', 'null', 'public', 'private', 'class', 'endclass', 'global', 'array', 'new', 'MOD']
+        'return', 'throw', 'null', 'public', 'private', 'class', 'endclass', 'global', 'array', 'new', 'MOD',
+        'elseif', 'while', 'endwhile', 'true', 'false', 'print']
 };
 
 export function highlight(text, lang) {

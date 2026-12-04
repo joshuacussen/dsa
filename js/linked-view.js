@@ -99,40 +99,11 @@ export class LinkedView {
     const from = g.settled;      // where the view was heading last time (not a half-finished tween)
     const box = g.fit({ minWidth: 560, minHeight: ROW + H + 36, defer: true, align: 'start' });
     const prev = this.prev;
-    this.prev = { nodes: new Map([...nodes].map(([id, n]) => [id, { x: n.x, y: n.y }])), arrows: new Map([...arrows].map(([k, a]) => [k, { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 }])) };
+    this.prev = SvgStage.snapshot(nodes, arrows);
     this.note.textContent = S.head === null ? (this.tail ? 'head and tail are empty (no nodes)' : 'head is empty (no nodes)') : '';
 
     if (!opts.animate || !prev || !from) { g.setView(box); return; }
 
-    // Animate: a node or arrow that was there glides from its old place; a new one fades in.
-    const lerp = (a, b, t) => a + (b - a) * t;
-    const moves = [];
-    for (const [id, n] of nodes) {
-      const p = prev.nodes.get(id);
-      if (!p) moves.push((t) => { n.el.style.opacity = String(t); });
-      else if (p.x !== n.x || p.y !== n.y) moves.push((t) => n.el.setAttribute('transform', `translate(${(p.x - n.x) * (1 - t)} ${(p.y - n.y) * (1 - t)})`));
-    }
-    for (const [k, a] of arrows) {
-      const p = prev.arrows.get(k);
-      if (!p) moves.push((t) => { a.el.style.opacity = String(t); });
-      else if (p.x1 !== a.x1 || p.y1 !== a.y1 || p.x2 !== a.x2 || p.y2 !== a.y2) {
-        moves.push((t) => {
-          a.el.setAttribute('x1', lerp(p.x1, a.x1, t)); a.el.setAttribute('y1', lerp(p.y1, a.y1, t));
-          a.el.setAttribute('x2', lerp(p.x2, a.x2, t)); a.el.setAttribute('y2', lerp(p.y2, a.y2, t));
-        });
-      }
-    }
-    const finish = () => {
-      for (const n of nodes.values()) { n.el.removeAttribute('transform'); n.el.style.opacity = ''; }
-      for (const a of arrows.values()) {
-        a.el.style.opacity = '';
-        a.el.setAttribute('x1', a.x1); a.el.setAttribute('y1', a.y1); a.el.setAttribute('x2', a.x2); a.el.setAttribute('y2', a.y2);
-      }
-      g.setView(box);
-    };
-    g.tween(opts.animate, (t) => {
-      for (const m of moves) m(t);
-      g.setView({ x: lerp(from.x, box.x, t), y: lerp(from.y, box.y, t), w: lerp(from.w, box.w, t), h: lerp(from.h, box.h, t) });
-    }, finish);
+    g.morph({ nodes, arrows, prev, from, box, ms: opts.animate });
   }
 }

@@ -171,3 +171,14 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .svgstage .node.fresh .cell { stroke-dasharray: 5 3; }
 .svgstage .node.ghost { opacity: .4; }
 .svgstage .node.hl .cell { fill: var(--hl); }
+
+/* Binary tree */
+.svgstage .edge { stroke: var(--accent); stroke-width: 2; fill: none; }
+.svgstage .tcircle { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.svgstage .tnode.fresh .tcircle { stroke-dasharray: 5 3; }
+.svgstage .tnode.visited .tcircle { fill: var(--panel); }
+.svgstage .tnode.hl .tcircle { fill: var(--hl); }
+.svgstage .cellbox { fill: var(--panel); stroke: var(--border); stroke-width: 2; }
+.svgstage .tcell:not(.empty) .cellbox { fill: var(--accent-soft); stroke: var(--accent); }
+.svgstage .tcell.hl .cellbox { fill: var(--hl); }
+.svgstage .idx { fill: var(--muted); font-size: 14px; }

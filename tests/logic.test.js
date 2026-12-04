@@ -521,3 +521,144 @@ test('linked queue is deterministic, and its outcome messages do not mention the
     assert.ok(!leaks.test(first.result.msg), first.result.msg);
   }
 });
+
+/* ---------- binary search tree ---------- */
+const tree = structures.tree.implementations.bst;
+const tconv = tree.conventions.default;
+const MAX_DEPTH = tree.maxDepth;
+
+/** The obvious JS binary search tree: duplicates go right, and nothing may sit below depth MAX_DEPTH. */
+class RefTree {
+  constructor() { this.root = null; }
+  insert(v) {
+    const node = { v, left: null, right: null };
+    if (!this.root) { this.root = node; return true; }
+    let cur = this.root, depth = 0;
+    for (;;) {
+      const side = Number(v) < Number(cur.v) ? 'left' : 'right';
+      if (!cur[side]) { if (depth + 1 > MAX_DEPTH) return false; cur[side] = node; return true; }
+      cur = cur[side]; depth++;
+    }
+  }
+  has(v) { for (let c = this.root; c; c = Number(v) < Number(c.v) ? c.left : c.right) if (Number(c.v) === Number(v)) return true; return false; }
+  order(kind) {
+    const out = [];
+    const go = (n) => { if (!n) return; if (kind === 'pre') out.push(n.v); go(n.left); if (kind === 'in') out.push(n.v); go(n.right); if (kind === 'post') out.push(n.v); };
+    go(this.root);
+    return out;
+  }
+}
+const runTop = (S, key, arg) => run(tconv.ops[key], S, key === 'preOrder' || key === 'inOrder' || key === 'postOrder' ? S.root : arg);
+
+test('binary tree matches a reference model: insert, search and the three traversals', () => {
+  const next = rng(2024);
+  for (let round = 0; round < 6; round++) {
+    const S = tconv.init(6);
+    const ref = new RefTree();
+    for (let step = 0; step < 120; step++) {
+      const r = next();
+      if (r < 0.5) {
+        const v = String(Math.floor(next() * (round % 2 ? 30 : 99)) + 1);
+        const ok = ref.insert(v);
+        const { result } = run(tconv.ops.insert, S, v);
+        assert.equal(!result.error, ok, `insert ${v}, round ${round}, step ${step}`);
+      } else if (r < 0.7) {
+        const v = String(Math.floor(next() * 40) + 1);
+        assert.equal(run(tconv.ops.search, S, v).result.ret, ref.has(v), `search ${v}`);
+      } else {
+        const [key, kind] = [['preOrder', 'pre'], ['inOrder', 'in'], ['postOrder', 'post']][Math.floor(next() * 3)];
+        const { result } = runTop(S, key);
+        const expected = ref.order(kind);
+        assert.equal(result.msg, expected.length ? `${{ pre: 'Pre-order', in: 'In-order', post: 'Post-order' }[kind]}: ${expected.join(', ')}` : 'The tree is empty, so there is nothing to output.');
+        assert.deepEqual(S.output, expected);
+      }
+    }
+  }
+});
+
+test('binary tree: in-order gives sorted values, and a tree that is five levels deep refuses a sixth', () => {
+  const S = tconv.init(6);
+  for (const v of ['1', '2', '3', '4', '5']) assert.ok(!run(tconv.ops.insert, S, v).result.error);   // a chain: five levels
+  const refused = run(tconv.ops.insert, S, '6').result;
+  assert.ok(refused.error);
+  assert.match(refused.msg, /five levels/);
+  runTop(S, 'inOrder');
+  assert.deepEqual(S.output, ['1', '2', '3', '4', '5'], 'the refused node left no trace');
+  assert.equal(Object.keys(S.nodes).length, 5, 'the refused node is thrown away');
+  runTop(S, 'preOrder');
+  assert.equal(S.fresh, null);
+});
+
+test('binary tree: traversals are recursive call frames that nest as deep as the tree', () => {
+  const S = tconv.init(6);
+  for (const v of ['50', '30', '70', '20']) run(tconv.ops.insert, S, v);
+  const { steps } = runTop(S, 'inOrder');
+  const deepest = Math.max(...steps.map((s) => (s.frames || []).length));
+  assert.equal(deepest, 3, 'below the top-level call on the root: 30, then 20, then the empty place under 20');
+  for (const s of steps) {
+    if (!s.frames) continue;
+    assert.equal(s.frame, s.frames[s.frames.length - 1].frame);
+    assert.equal(s.from, s.frames[s.frames.length - 1].from);
+    assert.ok(s.frames.every((f) => f.frame === 'inOrder' && ['left', 'right'].includes(f.from) && f.args.length === 1));
+  }
+  // the first frame's argument is the node, shown as the code would show it
+  assert.deepEqual(steps.find((s) => s.frames && s.frames.length === 1).args, ['Node(30)']);
+  assert.deepEqual(S.output, ['20', '30', '50', '70']);
+});
+
+test('binary tree: the three traversals differ only in where the output step falls', () => {
+  const S = tconv.init(6);
+  for (const v of ['2', '1', '3']) run(tconv.ops.insert, S, v);
+  const order = (key) => runTop(S, key).steps.filter((s) => !s.frames && s.line !== 'def').map((s) => s.line).filter((l, i, a) => l !== a[i - 1]);
+  assert.deepEqual(order('preOrder'), ['if', 'print', 'left', 'right']);
+  assert.deepEqual(order('inOrder'), ['if', 'left', 'print', 'right']);
+  assert.deepEqual(order('postOrder'), ['if', 'left', 'right', 'print']);
+});
+
+test('binary tree: highlighted lines exist in every language and style, and the listings read as the code', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(tconv.ops)) {
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [[], ['5'], ['5', '3', '8', '1', '4']]) {
+          const S = tconv.init(5);
+          for (const v of fill) run(tconv.ops.insert, S, v);
+          for (const arg of ['4', '9']) {
+            const a = ['preOrder', 'inOrder', 'postOrder'].includes(op) ? S.root : arg;
+            const steps = run(def, structuredClone(S), a).steps;
+            const parent = (s) => (s.frames.length > 1 ? s.frames[s.frames.length - 2].frame : op);
+            for (const s of steps) {
+              const known = s.frame ? new Set(listing(tconv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+              assert.ok(known.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+              if (s.frame) assert.ok(new Set(listing(tconv.ops[parent(s)], lang, style).map((l) => l.id)).has(s.from), `${op}: no calling line "${s.from}"`);
+            }
+          }
+        }
+      }
+    }
+  }
+  const text = (op, lang, style) => listing(tconv.ops[op], lang, style).map((l) => l.text).join('\n');
+  assert.match(text('inOrder', 'py', 'oop'), /def in_order\(self, node\):\n\s*if node is not None:\n\s*self\.in_order\(node\.left\)\n\s*print\(node\.data\)\n\s*self\.in_order\(node\.right\)/);
+  assert.match(text('postOrder', 'ocr', 'proc'), /^procedure postOrder\(node\)\n\s*if node != null then\n\s*postOrder\(node\.left\)\n\s*postOrder\(node\.right\)\n\s*print\(node\.data\)\n\s*endif\nendprocedure/);
+  assert.match(text('insert', 'py', 'proc'), /global root/);
+  assert.match(text('insert', 'ocr', 'oop'), /while placed == false/);
+  assert.match(text('search', 'py', 'oop'), /elif value < current\.data:/);
+  assert.match(text('nodeInit', 'py', 'proc'), /def __init__\(self, data\):/);
+});
+
+test('binary tree is deterministic, and its outcome messages do not mention the implementation', () => {
+  const next = rng(5);
+  const S = tconv.init(4);
+  const leaks = /\.left|\.right|\.data|root =|\bself\b/;
+  for (let i = 0; i < 150; i++) {
+    const r = next();
+    const op = r < 0.5 ? 'insert' : r < 0.7 ? 'search' : ['preOrder', 'inOrder', 'postOrder'][Math.floor(next() * 3)];
+    const arg = op === 'insert' || op === 'search' ? String(Math.floor(next() * 60)) : S.root;
+    const copy = structuredClone(S);
+    const first = run(tconv.ops[op], S, arg);
+    const again = run(tconv.ops[op], copy, arg);
+    assert.deepEqual(again.steps, first.steps);
+    assert.deepEqual(copy, S);
+    assert.ok(!leaks.test(first.result.msg), first.result.msg);
+  }
+});

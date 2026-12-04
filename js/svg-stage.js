@@ -126,4 +126,49 @@ export class SvgStage {
     if (!defer) this.setView(box);
     return box;
   }
+
+  /** What to remember about a drawing so that the next one can animate from it. */
+  static snapshot(nodes, arrows) {
+    return {
+      nodes: new Map([...nodes].map(([k, n]) => [k, { x: n.x, y: n.y }])),
+      arrows: new Map([...arrows].map(([k, a]) => [k, { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 }]))
+    };
+  }
+
+  /** Animate from the previous drawing to this one: things that were there glide from their old
+   *  place, new things fade in, and the viewBox moves from `from` to `box`.
+   *    nodes:  Map key -> { el, x, y }                  (el is moved with a transform)
+   *    arrows: Map key -> { el, x1, y1, x2, y2 }        (a line, whose ends are moved)
+   *    prev:   the snapshot() of the last drawing                                          */
+  morph({ nodes, arrows, prev, from, box, ms }) {
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const moves = [];
+    for (const [id, n] of nodes) {
+      const p = prev.nodes.get(id);
+      if (!p) moves.push((t) => { n.el.style.opacity = String(t); });
+      else if (p.x !== n.x || p.y !== n.y) moves.push((t) => n.el.setAttribute('transform', `translate(${(p.x - n.x) * (1 - t)} ${(p.y - n.y) * (1 - t)})`));
+    }
+    for (const [k, a] of arrows) {
+      const p = prev.arrows.get(k);
+      if (!p) moves.push((t) => { a.el.style.opacity = String(t); });
+      else if (p.x1 !== a.x1 || p.y1 !== a.y1 || p.x2 !== a.x2 || p.y2 !== a.y2) {
+        moves.push((t) => {
+          a.el.setAttribute('x1', lerp(p.x1, a.x1, t)); a.el.setAttribute('y1', lerp(p.y1, a.y1, t));
+          a.el.setAttribute('x2', lerp(p.x2, a.x2, t)); a.el.setAttribute('y2', lerp(p.y2, a.y2, t));
+        });
+      }
+    }
+    const finish = () => {
+      for (const n of nodes.values()) { n.el.removeAttribute('transform'); n.el.style.opacity = ''; }
+      for (const a of arrows.values()) {
+        a.el.style.opacity = '';
+        a.el.setAttribute('x1', a.x1); a.el.setAttribute('y1', a.y1); a.el.setAttribute('x2', a.x2); a.el.setAttribute('y2', a.y2);
+      }
+      this.setView(box);
+    };
+    this.tween(ms, (t) => {
+      for (const m of moves) m(t);
+      this.setView({ x: lerp(from.x, box.x, t), y: lerp(from.y, box.y, t), w: lerp(from.w, box.w, t), h: lerp(from.h, box.h, t) });
+    }, finish);
+  }
 }

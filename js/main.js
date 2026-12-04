@@ -32,7 +32,8 @@ let viewOp = 'push';        // which listing the code panel shows
 let curLine = null, curMsg = '', curErr = false, curHl = null;
 let animNext = false;                  // the next render() is a forward step, so it may animate
 let jumping = false;                   // true while recreating a position (step back, redo), which never animates
-let curFrame = null, curFrom = null, curArgs = [];   // set while one operation is running another (pop calling isEmpty)
+let curFrame = null, curFrom = null, curArgs = [];   // the innermost open call, if any
+let curFrames = [];                    // every open call, outermost first: [{ frame, from, args }]   // set while one operation is running another (pop calling isEmpty)
 let curLines = [];                     // the listing shown in the main code panel
 let hasResult = false, resultVal = null;
 
@@ -124,18 +125,27 @@ function watchBlocks(showCode) {
   return blocks;
 }
 
+/** An argument as the code would show it (a structure can describe its own, such as a node). */
+const argText = (key, a) => (struct.argText ? struct.argText(S, key, a, lang()) : formatValue(a, lang()));
+/** The line number of a listing line in an operation (0 if it is not there). */
+const lineNo = (key, id) => listing(conv().ops[key], lang(), style()).findIndex((l) => l.id === id) + 1;
+
 /** The running functions, newest first, ending with the main program. */
 function stackFrames() {
   const entry = at >= 0 && !intro && runner.running ? tl[at] : null;
   const frames = [];
   if (entry) {
     const name = (k) => struct.opMeta[k].name[lang()];
-    if (curFrame !== null) {
-      const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
-      frames.push({ title: `${name(curFrame)}(${curArgs.map((a) => formatValue(a, lang())).join(', ')})`, from: `called from line ${fromNo}`, active: true });
+    const parentOf = (i) => (i === 0 ? entry.key : curFrames[i - 1].frame);
+    for (let i = curFrames.length - 1; i >= 0; i--) {
+      const f = curFrames[i];
+      frames.push({
+        title: `${name(f.frame)}(${f.args.map((x) => formatValue(x, lang())).join(', ')})`,
+        from: `called from line ${lineNo(parentOf(i), f.from)}`,
+        active: i === curFrames.length - 1
+      });
     }
-    const arg = entry.arg !== undefined ? formatValue(entry.arg, lang()) : '';
-    frames.push({ title: `${name(entry.key)}(${arg})`, from: 'called from the main program', active: curFrame === null });
+    frames.push({ title: `${name(entry.key)}(${entry.arg !== undefined ? argText(entry.key, entry.arg) : ''})`, from: 'called from the main program', active: curFrames.length === 0 });
   }
   frames.push({ title: 'Main program', active: !entry });
   return frames;
@@ -158,14 +168,14 @@ function render() {
   renderWatch($('#watch'), watchBlocks(showCode));
   renderStack($('#stack'), stackFrames());
 
-  const inCall = showCode && curFrame !== null;
+  const inCall = showCode && curFrames.length > 0;
   setActive($('#code'), showCode && !inCall ? curLine : null);
-  setActive($('#code'), inCall ? curFrom : null, 'calling');
+  setActive($('#code'), inCall ? curFrames[0].from : null, 'calling');
   $('#callBox').hidden = !inCall;
   if (!inCall) $('#callCode').innerHTML = '';
   if (inCall) {
-    const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
-    $('#callTitle').textContent = `${struct.opMeta[curFrame].name[lang()]}(${curArgs.map((a) => formatValue(a, lang())).join(', ')}) called from line ${fromNo}`;
+    const parent = curFrames.length > 1 ? curFrames[curFrames.length - 2].frame : tl[at].key;
+    $('#callTitle').textContent = `${struct.opMeta[curFrame].name[lang()]}(${curArgs.map((a) => formatValue(a, lang())).join(', ')}) called from line ${lineNo(parent, curFrom)}`;
     renderListing($('#callCode'), listing(conv().ops[curFrame], lang(), style()), lang());
     setActive($('#callCode'), curLine);
   }
@@ -217,7 +227,7 @@ function resetState() {
   L = {};
   hasResult = false; resultVal = null;
   curLine = null; curHl = null; curErr = false; curMsg = '';
-  curFrame = null; curFrom = null;
+  curFrame = null; curFrom = null; curFrames = [];
   intro = true;
   tl = []; at = -1;
   lastSnap = snapshot(); changed = new Map();
@@ -239,7 +249,7 @@ function launch(entry) {
   buildCode();
   S = structuredClone(entry.S0);
   L = {}; hasResult = false; resultVal = null;
-  curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; intro = false;
+  curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; curFrames = []; intro = false;
   lastSnap = snapshot(); changed = new Map();
   runner.start(conv().ops[entry.key].gen(S, L, entry.arg));
 }
@@ -247,10 +257,12 @@ function launch(entry) {
 function startOp(key) {
   if (runner.running) return;
   let arg;
-  if (key === struct.valueOp) {
+  if ((struct.opMeta[key].params || []).includes('value')) {
     const raw = $('#val').value.trim();
     arg = raw === '' ? String(Math.floor(Math.random() * 99) + 1) : raw;
     $('#val').value = '';
+  } else if (struct.opMeta[key].rootArg) {
+    arg = S.root;                           // a traversal starts at the root
   }
   tl = tl.slice(0, at + 1);                 // starting something new drops any "forward" history
   tl.push({ key, arg, S0: structuredClone(S) });
@@ -298,7 +310,7 @@ function showInitial() {
   at = -1;
   S = structuredClone(tl[0].S0);
   L = {}; hasResult = false; resultVal = null;
-  curLine = null; curHl = null; curErr = false; curMsg = ''; curFrame = null; curFrom = null;
+  curLine = null; curHl = null; curErr = false; curMsg = ''; curFrame = null; curFrom = null; curFrames = [];
   intro = true;
   lastSnap = snapshot(); changed = new Map();
   buildCode();
@@ -328,6 +340,7 @@ runner.onStep = (st) => {
   curFrame = st.frame || null;
   curFrom = st.from || null;
   curArgs = st.args || [];
+  curFrames = st.frames || [];
   curMsg = st.msg;
   curHl = st.hl === undefined ? null : st.hl;
   curErr = !!st.error;
@@ -338,7 +351,7 @@ runner.onStep = (st) => {
 };
 
 runner.onFinish = (v) => {
-  curLine = null; curHl = null; curFrame = null; curFrom = null;
+  curLine = null; curHl = null; curFrame = null; curFrom = null; curFrames = [];
   curMsg = v.msg || 'Done.';
   curErr = !!v.error;
   if ('ret' in v) { hasResult = true; resultVal = v.ret; }
