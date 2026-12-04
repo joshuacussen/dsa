@@ -1,0 +1,74 @@
+# DSA visualiser — project notes
+
+Browser-based, interactive visualisations of data structures (and later algorithms), built by
+Joshua, a secondary Computer Science teacher (OCR GCSE J277 and A Level H446, plus KS3), for his
+own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
+`app.joshuacussen.com/dsa`.
+
+## Ground rules
+
+- **No build step.** Plain HTML, CSS and ES modules, so it deploys straight to GitHub Pages.
+- **Serve over HTTP to test locally** (`python3 -m http.server`). ES modules do not load from `file://`.
+- **UK English** in all user-facing text and comments ("visualiser", "colour").
+- Students may be asked to write these implementations themselves, so the **code view must be
+  hideable** and hidden-code mode must not leak implementation details (see below).
+- Use spaceless em-dashes in any prose written for Joshua, or avoid them.
+
+## Current state
+
+Array-based **stack** only. Nav entries for Queue, Tree and Binary tree exist but are disabled.
+
+Variants, all rendered from the same data:
+
+- **Pointer convention** (changes behaviour): `last-item` (top = index of newest item, -1 empty) and
+  `next-free` (top = index of next free slot, 0 empty). Push and pop do their steps in opposite
+  orders, and the step-through follows the real order.
+- **Style** (rendering only): OOP or procedural. Python OOP uses `self.`; procedural Python adds
+  `global top` where `top` is assigned.
+- **Language** (rendering only): Python or OCR pseudocode.
+- Errors are **raised as exceptions** (`raise Exception("Stack overflow")`). OCR's reference
+  language has no exception syntax, so the pseudocode uses `throw "Stack overflow"` (my invention;
+  change it in `RAISE` in `js/structures/stack-shared.js`).
+
+URL options (documented in README.md) fix a setting and hide its control, so a link can set a task:
+`?top=`, `?style=`, `?lang=`, `?code=on|off`, `?vars=off`. Code is **hidden by default**; a "Show
+code" checkbox reveals it and the step controls. With code hidden, operations run instantly and
+messages describe outcomes only (for example "Pushed 7."), never the implementation.
+
+## Architecture
+
+- `index.html`, `css/style.css`
+- `js/main.js` — wires the UI together
+- `js/engine.js` — `Runner`: step, auto, or run-all over a generator
+- `js/stack-view.js` — draws slots; asks the convention for `slot(S, i) -> {kind, text}`
+- `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
+- `js/settings.js` — URL params (lock a setting) and localStorage (remember it)
+- `js/structures/stack*.js` — one file per convention, registered in `stack.js`
+
+**How an operation is defined:** a listing (lines with ids, written once with tokens, with `py` and
+`ocr` text) plus a generator `gen(S, L, arg)` that yields `{line, msg, hl?, error?}` *before* each
+line runs (so the highlighted line is the next to execute) and changes state after the yield. It
+returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
+
+## Next steps (Joshua's wishes)
+
+1. Queue (circular queue is the real test of whether the design scales), then trees and binary
+   trees (insert, delete, pre/in/post-order traversal).
+2. Searching and sorting algorithm visualisers later, hence the repo name.
+3. Ideas not yet built: predict-then-reveal mode ("what will the stack look like after these
+   operations?"), linked-list-based variants, per-structure drawing in a separate view file.
+4. The stack-specific drawing in `stack-view.js` needs queue and tree equivalents; consider a
+   small view interface once a second structure exists.
+
+## Testing
+
+No test suite yet. Headless checks used so far: serve the folder, drive it with Playwright, and
+assert on the DOM (the variable chips, `#msg`, `.box` classes, `.ln.active`). Worth keeping as
+`tests/` when it grows. Check every combination of convention, language and style, and both
+code-hidden and code-visible modes.
+
+## Gotchas
+
+- GitHub Pages must be enabled manually (Settings → Pages → `main`, root).
+- A step's highlighted line is the one *about to* run; state shown with it is the state before it runs.
+- After a pop, the old value stays in the array and is drawn faded ("ghost"), deliberately.
