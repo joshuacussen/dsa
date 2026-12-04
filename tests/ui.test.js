@@ -34,9 +34,11 @@ const op = (page, name) => page.click(`[data-op="${name}"]`);
 const msg = (page) => page.locator('#msg').innerText();
 const chips = async (page) => {
   const out = {};
-  for (const t of await page.locator('#vars .chip').allInnerTexts()) {
-    const [k, v] = t.split(' = ');
-    if (v !== undefined) out[k] = v;
+  // the attributes are the first block of the watch window; names are shown as the code writes them
+  const rows = page.locator('#watch .wblock').first().locator('.wrow');
+  for (let i = 0; i < await rows.count(); i++) {
+    const name = (await rows.nth(i).locator('.wname').innerText()).replace(/^self\./, '');
+    out[name] = await rows.nth(i).locator('.wval').innerText();
   }
   return out;
 };
@@ -221,7 +223,7 @@ test('?rear= locks the queue convention and hides its control; ?top= does not af
 test('?vars=off hides the pointers and variable chips for the queue', async () => {
   const page = await open('ds=queue&vars=off');
   await finishOp(page, 'enqueue', '1');
-  assert.equal(await page.locator('#vars').isVisible(), false);
+  assert.equal(await page.locator('#watch').isVisible(), false);
   assert.equal(await page.locator('.qslot .ptr').first().isVisible(), false);
   await page.ctx.close();
 });
@@ -558,6 +560,257 @@ test('the OCR language option is called OCR ERL, and ?lang=erl works as well as 
   for (const q of ['lang=erl', 'lang=ocr']) {
     page = await open(`${q}&code=on`);
     assert.match(await page.locator('#code').innerText(), /endprocedure|endfunction/, q);
+    await page.ctx.close();
+  }
+});
+
+/* ---------- the watch window ---------- */
+const titles = (page) => page.locator('#watch .wblock h3').allTextContents();
+const wrow = (page, block, name) => page.locator('#watch .wblock').nth(block).locator('.wrow', { has: page.locator('.wname', { hasText: new RegExp(`^${name}$`) }) });
+
+test('watch window: attributes, the running function with its locals, a call frame, and what was returned', async () => {
+  const page = await open('impl=circular&rear=last-item&lang=python&style=oop&code=on');
+  assert.deepEqual(await titles(page), ['Attributes']);
+  assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wname').allTextContents(),
+    ['self.front', 'self.rear', 'self.length', 'self.max_size']);
+  await finishOp(page, 'enqueue', '7');
+  assert.deepEqual(await titles(page), ['Attributes', 'enqueue(value)', 'Returned'].slice(0, 2), 'no return value from enqueue');
+  assert.equal(await wrow(page, 1, 'value').locator('.wval').innerText(), '7', 'parameter value');
+
+  await op(page, 'dequeue');
+  const seen = { unsetBefore: false, assigned: false, frame: false, calling: false };
+  while (await page.locator('#next').isEnabled()) {
+    const line = await page.locator('.ln.active').first().innerText();
+    const blocks = await titles(page);
+    if (/value = self\.items/.test(line)) {
+      assert.equal(await wrow(page, 1, 'value').locator('.wval').innerText(), 'not assigned yet');
+      seen.unsetBefore = true;
+      await page.click('#next');
+      assert.equal(await wrow(page, 1, 'value').locator('.wval').innerText(), '7');
+      assert.ok(await wrow(page, 1, 'value').evaluate((e) => e.classList.contains('changed')), 'newly assigned local is highlighted');
+      seen.assigned = true;
+      continue;
+    }
+    if (blocks.length === 3) {
+      assert.deepEqual(blocks, ['Attributes', 'dequeue()', 'is_empty()']);
+      assert.ok(await page.locator('#watch .wblock').nth(2).evaluate((e) => e.classList.contains('active')), 'callee frame is active');
+      assert.ok(!(await page.locator('#watch .wblock').nth(1).evaluate((e) => e.classList.contains('active'))), 'caller frame is not');
+      seen.frame = true;
+    }
+    await page.click('#next');
+  }
+  assert.deepEqual(seen, { unsetBefore: true, assigned: true, frame: true, calling: false }.constructor === Object ? { ...seen } : seen);
+  assert.ok(seen.unsetBefore && seen.assigned && seen.frame);
+  assert.deepEqual(await titles(page), ['Attributes', 'dequeue()', 'Returned']);
+  assert.equal(await page.locator('#watch .wblock.returned .wval').innerText(), '7');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('watch window: a value that changed in the last step is highlighted with its old value, for one step only', async () => {
+  const page = await open('impl=circular&rear=last-item&lang=python&style=oop&code=on');
+  await finishOp(page, 'enqueue', '1'); await finishOp(page, 'enqueue', '2');
+  await op(page, 'dequeue');
+  let sawChange = false;
+  while (await page.locator('#next').isEnabled()) {
+    const changedRows = await page.locator('#watch .wrow.changed .wname').allTextContents();
+    if (changedRows.includes('self.length')) {
+      sawChange = true;
+      assert.equal(await wrow(page, 0, 'self.length').locator('.wold').innerText(), '2 →');
+      assert.equal(await wrow(page, 0, 'self.length').locator('.wval').innerText(), '1');
+      await page.click('#next');
+      assert.ok(!(await page.locator('#watch .wrow.changed .wname').allTextContents()).includes('self.length'), 'gone a step later');
+      continue;
+    }
+    await page.click('#next');
+  }
+  assert.ok(sawChange);
+  await page.ctx.close();
+});
+
+test('watch window: names follow the language and style', async () => {
+  for (const [query, first, attr, title] of [
+    ['lang=python&style=oop', 'self.front', 'self.max_size', 'Attributes'],
+    ['lang=python&style=procedural', 'front', 'max_size', 'Global variables'],
+    ['lang=ocr&style=oop', 'front', 'maxSize', 'Attributes'],
+    ['lang=ocr&style=procedural', 'front', 'maxSize', 'Global variables']
+  ]) {
+    const page = await open(`impl=circular&code=on&${query}`);
+    const names = await page.locator('#watch .wblock').first().locator('.wname').allTextContents();
+    assert.equal(names[0], first, query);
+    assert.ok(names.includes(attr), `${query}: ${names}`);
+    assert.equal((await titles(page))[0], title);
+    await page.ctx.close();
+  }
+});
+
+test('watch window: with the code hidden it shows the attributes and what was returned, but no locals or frames', async () => {
+  const page = await open('impl=circular');
+  await finishOp(page, 'enqueue', '5');
+  await finishOp(page, 'dequeue');
+  assert.deepEqual(await titles(page), ['Attributes', 'Returned']);
+  await page.ctx.close();
+});
+
+/* ---------- stepping back ---------- */
+const state = async (page) => JSON.stringify({
+  msg: await msg(page),
+  line: (await page.locator('.ln.active').allInnerTexts()).join('|'),
+  calling: (await page.locator('.ln.calling').count()),
+  live: await live(page),
+  ghost: await page.locator('.box.ghost, .box.wasted, .box.pending').count(),
+  watch: await page.locator('#watch').innerText()
+});
+
+for (const [query, add, take] of [
+  ['ds=stack&top=last-item', 'push', 'pop'],
+  ['ds=stack&top=next-free', 'push', 'pop'],
+  ['impl=linear&rear=last-item&empty=reset', 'enqueue', 'dequeue'],
+  ['impl=linear&rear=next-free&empty=keep', 'enqueue', 'dequeue'],
+  ['impl=circular&rear=last-item', 'enqueue', 'dequeue'],
+  ['impl=circular&rear=next-free', 'enqueue', 'dequeue']
+]) {
+  test(`step back (${query}): every step is recreated exactly, through the end of the operation and back to before it`, async () => {
+    const page = await open(`${query}&code=on&lang=python&style=oop`);
+    await page.selectOption('#size', '3');
+    for (const v of ['a', 'b']) await finishOp(page, add, v);
+    for (const [name, arg] of [[take, undefined], [add, 'c'], [add, 'd'], [take, undefined]]) {
+      const before = await state(page);
+      if (arg !== undefined) await page.fill('#val', arg);
+      await op(page, name);
+      const forward = [await state(page)];
+      while (await page.locator('#next').isEnabled()) { await page.click('#next'); forward.push(await state(page)); }
+      assert.ok(forward.length >= 3, `${name} has several steps`);
+      // walk back to the first step, comparing with what was seen on the way forward
+      for (let i = forward.length - 2; i >= 0; i--) {
+        await page.click('#back');
+        assert.equal(await state(page), forward[i], `${name}: step ${i + 1}`);
+      }
+      // one more goes to before this operation, which looks like the end of the previous one
+      await page.click('#back');
+      assert.equal(await state(page), before, `${name}: before the operation`);
+      // and forward again into it, then finish it so that the next one starts from the end
+      await page.click('#next');
+      assert.equal(await state(page), forward[0], `${name}: forward into it again`);
+      await page.click('#skip');
+      assert.deepEqual(page.errors, []);
+    }
+    await page.ctx.close();
+  });
+}
+
+test('step back: Back is disabled at the start, works across operations, Next redoes them, and a new operation drops the redo history', async () => {
+  const page = await open('ds=stack&top=last-item&code=on');
+  assert.equal(await page.locator('#back').isDisabled(), true);
+  assert.equal(await page.locator('#next').isDisabled(), true);
+  for (const v of ['1', '2', '3']) await finishOp(page, 'push', v);
+  assert.equal(await page.locator('#back').isDisabled(), false);
+  assert.deepEqual(await live(page), ['1', '2', '3']);
+
+  // all the way back: the stack empties again and the intro message returns
+  let clicks = 0;
+  while (!(await page.locator('#back').isDisabled()) && clicks++ < 100) await page.click('#back');
+  assert.ok(clicks > 3 && clicks < 100, `${clicks} clicks to get back to the start`);
+  assert.deepEqual(await live(page), []);
+  assert.match(await msg(page), /Choose an operation/);
+
+  // forward again, with Next only, through every operation
+  clicks = 0;
+  while (!(await page.locator('#next').isDisabled()) && clicks++ < 100) await page.click('#next');
+  assert.deepEqual(await live(page), ['1', '2', '3']);
+  assert.equal(await msg(page), 'Pushed 3.');
+
+  // go back to the end of the second push, then do something new: the third push is no longer in the future
+  for (let i = 0; i < 100 && !(await page.locator('#skip').isDisabled() && !(await page.locator('#next').isDisabled())); i++) {
+    await page.click('#back');
+  }
+  assert.deepEqual(await live(page), ['1', '2']);
+  assert.equal(await page.locator('#next').isDisabled(), false, 'the third push can still be redone from here');
+  await finishOp(page, 'push', 'x');
+  assert.equal(await page.locator('#next').isDisabled(), true, 'nothing left to redo');
+  assert.deepEqual(await live(page), ['1', '2', 'x']);
+  await page.click('#reset');
+  assert.equal(await page.locator('#back').isDisabled(), true, 'clearing the structure clears the history');
+  await page.ctx.close();
+});
+
+test('step back: the arrow keys step back and forward, and Back switches auto mode to step mode', async () => {
+  const page = await open('ds=stack&code=on');
+  await page.fill('#val', '4'); await op(page, 'push');
+  const first = await state(page);
+  await page.keyboard.press('ArrowRight');
+  const second = await state(page);
+  assert.notEqual(first, second);
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await state(page), first);
+  await page.click('[data-mode="auto"]');
+  await page.click('#back');
+  assert.equal(await page.locator('[data-mode="step"]').getAttribute('aria-pressed'), 'true');
+  await page.ctx.close();
+});
+
+test('step back: with the code hidden the left arrow undoes a whole operation and never reveals the steps', async () => {
+  const page = await open('ds=stack&top=last-item');
+  await finishOp(page, 'push', '1');
+  await finishOp(page, 'push', '2');
+  assert.deepEqual(await live(page), ['1', '2']);
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(await live(page), ['1']);
+  assert.equal(await msg(page), 'Pushed 1.');
+  assert.equal(await page.locator('#codeCard').isVisible(), false);
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(await live(page), []);
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await live(page), ['1'], 'the right arrow redoes it');
+  await page.ctx.close();
+});
+
+test('the arrow keys on the divider resize the panels and do not also step the code', async () => {
+  const page = await openWide('ds=stack&code=on');
+  await page.fill('#val', '4'); await op(page, 'push');
+  const before = await state(page);
+  await page.focus('#divider');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await state(page), before, 'the code did not step');
+  await page.ctx.close();
+});
+
+/* ---------- the code scales to its panel ---------- */
+test('code: the font fills the panel, grows when the panel is widened, and long lines do not scroll', async () => {
+  const page = await openWide('impl=circular&code=on&lang=python&style=oop', 1500);
+  const fontSize = () => page.locator('#code').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  const overflow = () => page.locator('#code').evaluate((e) => e.scrollWidth - e.clientWidth);
+  const normal = await fontSize();
+  assert.ok(normal > 15.5, `bigger than the old fixed 15.2px on a wide screen: ${normal}`);
+  for (const k of ['enqueue', 'dequeue', 'peek', 'is_empty', 'is_full', 'setup']) {
+    await page.click(`#tabs button:has-text("${k}")`);
+    assert.ok((await overflow()) <= 1, `${k}: no sideways scrolling (${await overflow()}px over)`);
+    assert.equal(await fontSize(), normal, `${k}: the size does not change between tabs`);
+  }
+  // give the code panel more room, then less
+  await page.focus('#divider');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
+  const larger = await fontSize();
+  for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowRight');
+  const smaller = await fontSize();
+  assert.ok(larger > normal && smaller < normal, `${smaller} < ${normal} < ${larger}`);
+  assert.ok(smaller >= 12.7, 'never below the minimum');
+  await page.ctx.close();
+});
+
+test('code: the OCR ERL and procedural listings fit as well, and the called function uses the same size', async () => {
+  for (const q of ['lang=ocr&style=oop', 'lang=ocr&style=procedural', 'lang=python&style=procedural']) {
+    const page = await openWide(`impl=circular&code=on&${q}`, 1300);
+    for (const k of ['enqueue', 'dequeue', 'setup']) {
+      await page.click(`#tabs button:has-text("${k}")`);
+      assert.ok(await page.locator('#code').evaluate((e) => e.scrollWidth - e.clientWidth) <= 1, `${q} ${k}`);
+    }
+    await page.click('#tabs button:has-text("dequeue")');
+    await page.click('[data-op="dequeue"]');
+    for (let i = 0; i < 3; i++) await page.click('#next');
+    assert.equal(await page.locator('#callBox').isVisible(), true);
+    const sizes = await page.evaluate(() => ['#code', '#callCode'].map((s) => getComputedStyle(document.querySelector(s)).fontSize));
+    assert.equal(sizes[0], sizes[1]);
     await page.ctx.close();
   }
 });

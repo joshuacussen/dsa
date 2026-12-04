@@ -17,7 +17,7 @@
 {
   "imports": {
     "./js/code-view.js": "./js/code-view.js?v=9ac06ec9",
-    "./js/engine.js": "./js/engine.js?v=8fb9e901",
+    "./js/engine.js": "./js/engine.js?v=50cc04c4",
     "./js/queue-view.js": "./js/queue-view.js?v=94f6fcff",
     "./js/settings.js": "./js/settings.js?v=69b759f8",
     "./js/stack-view.js": "./js/stack-view.js?v=acd83e13",
@@ -26,16 +26,17 @@
     "./js/structures/linear-queue.js": "./js/structures/linear-queue.js?v=13641d47",
     "./js/structures/queue-last-item.js": "./js/structures/queue-last-item.js?v=c10878f2",
     "./js/structures/queue-next-free.js": "./js/structures/queue-next-free.js?v=cf538e8d",
-    "./js/structures/queue-shared.js": "./js/structures/queue-shared.js?v=6bf70b15",
+    "./js/structures/queue-shared.js": "./js/structures/queue-shared.js?v=80e15117",
     "./js/structures/queue.js": "./js/structures/queue.js?v=d360c948",
     "./js/structures/stack-last-item.js": "./js/structures/stack-last-item.js?v=35addaf9",
     "./js/structures/stack-next-free.js": "./js/structures/stack-next-free.js?v=6d38c2d1",
-    "./js/structures/stack-shared.js": "./js/structures/stack-shared.js?v=29e343f5",
-    "./js/structures/stack.js": "./js/structures/stack.js?v=89ede688"
+    "./js/structures/stack-shared.js": "./js/structures/stack-shared.js?v=07967fcc",
+    "./js/structures/stack.js": "./js/structures/stack.js?v=89ede688",
+    "./js/watch-view.js": "./js/watch-view.js?v=6c52b170"
   }
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=66a1f860">
+<link rel="stylesheet" href="css/style.css?v=4651452a">
 </head>
 <body>
 <div class="app">
@@ -69,6 +70,7 @@
           <button type="button" data-mode="step" aria-pressed="true">Step</button>
           <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
         </div>
+        <button class="btn" id="back" type="button" title="Go back one step (left arrow key)">Back</button>
         <button class="btn" id="next" type="button">Next step</button>
         <button class="btn" id="skip" type="button">Finish</button>
         <label class="small">Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
@@ -96,7 +98,7 @@
       </div>
 
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
-      <div class="vars" id="vars" aria-label="Variables"></div>
+      <div class="watch" id="watch" aria-label="Watch window: variables"></div>
     </section>
 
     <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the visual and code panels" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
@@ -124,6 +126,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=9fe61d01"></script>
+<script type="module" src="js/main.js?v=f449b718"></script>
 </body>
 </html>

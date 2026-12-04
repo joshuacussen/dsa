@@ -44,16 +44,31 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 - `js/structures/` — one file per variant (`stack-last-item.js`, `queue-next-free.js`, `linear-queue.js`, ...), grouped into structures and implementations in `index.js`
 - `js/engine.js` — runs an operation step by step, automatically, or all at once
 - `js/stack-view.js`, `js/queue-view.js` — draw each structure
+- `js/watch-view.js` — the watch window
 - `js/code-view.js` — expands code listings for the chosen language and style
 - `js/settings.js` — URL options and remembered settings
 - `tools/stamp.mjs` — writes the cache-busting versions into `index.html`
+
+## Watch window and stepping back
+
+Under the visual, the watch window shows the variables as the code writes them (`self.front`, `front` or
+`maxSize`, depending on language and style): the attributes, a frame for the running function with its
+parameters and locals (a local such as `value` reads "not assigned yet" until the line that sets it has
+run), a second frame while one function calls another, and what was returned. A value that changed in
+the last step is highlighted with its old value. `?vars=off` hides it.
+
+**Back** (or the left arrow key) goes back one step, across operations too, and **Next step** (or the
+right arrow key) goes forward again, including into operations you went back over. Starting a new
+operation drops the steps you went back over. With the code hidden, the left arrow undoes a whole
+operation.
 
 ## Layout
 
 On a wide screen the visual and the code sit side by side. Drag the divider between them (or focus it
 and use the left and right arrow keys, Shift for bigger steps; double-click or Home resets) to give
 either more room. The position is remembered. Below 860px the panels stack. The Zoom control scales
-everything up for a projector.
+everything up for a projector. The code text scales to fill its panel, so widening the panel makes the
+code bigger.
 
 ## Deploying
 

@@ -7,6 +7,8 @@ export class Runner {
   constructor() {
     this.gen = null;
     this.timer = null;
+    this.steps = 0;       // how many steps the current operation has taken
+    this.finished = false;
     this.mode = 'step';   // 'step' or 'auto'
     this.delay = 800;     // ms between steps in auto mode
     this.onStep = () => {};
@@ -18,6 +20,8 @@ export class Runner {
   start(gen) {
     this.stop();
     this.gen = gen;
+    this.steps = 0;
+    this.finished = false;
   }
 
   stop() {
@@ -31,9 +35,11 @@ export class Runner {
     const r = this.gen.next();
     if (r.done) {
       this.stop();
+      this.finished = true;
       this.onFinish(r.value || {});
-    } else if (!silent) {
-      this.onStep(r.value);
+    } else {
+      this.steps++;
+      if (!silent) this.onStep(r.value);
     }
   }
 

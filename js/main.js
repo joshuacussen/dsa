@@ -1,6 +1,7 @@
 import { settings, update, stored, store, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
 import { structures, STRUCTURE_IDS, conventionFor } from './structures/index.js';
 import { Runner } from './engine.js';
+import { renderWatch } from './watch-view.js';
 import { listing, renderListing, setActive, formatValue } from './code-view.js';
 
 const $ = (s) => document.querySelector(s);
@@ -32,6 +33,14 @@ let curLine = null, curMsg = '', curErr = false, curHl = null;
 let curFrame = null, curFrom = null;   // set while one operation is running another (pop calling isEmpty)
 let curLines = [];                     // the listing shown in the main code panel
 let hasResult = false, resultVal = null;
+
+// History, so that the person can step back (and forward again): the operations run since the
+// last reset, each with the state it started from. Any position is recreated by replaying the
+// operation from that state, which works because operations are deterministic.
+let tl = [];                  // [{ key, arg, S0 }]
+let at = -1;                  // the operation shown now (-1: before the first one)
+// Watch window: values at the previous step, and what has changed since (key -> old value or null)
+let lastSnap = new Map(), changed = new Map();
 let intro = true;
 
 const conv = () => conventionFor(struct, (k) => settings[k].value);
@@ -39,6 +48,14 @@ const lang = () => settings.lang.value;
 const style = () => settings.style.value;
 
 /* ---------- code panel ---------- */
+/** Width, in characters, of the widest line in any listing: the code is scaled to fit this
+ *  (and so does not change size when you switch between operations). */
+function codeColumns() {
+  const c = conv();
+  const all = [...struct.opOrder.map((k) => listing(c.ops[k], lang(), style())), c.setup(lang(), style(), size)];
+  return Math.max(...all.flat().map((l) => l.text.length + l.ind * 4)) + 3;   // + the line numbers
+}
+
 function buildCode() {
   const c = conv();
   const lines = viewOp === 'setup'
@@ -46,6 +63,7 @@ function buildCode() {
     : listing(c.ops[viewOp], lang(), style());
   curLines = lines;
   renderListing($('#code'), lines, lang());
+  $('#codeCard').style.setProperty('--code-cols', codeColumns());
 
   const tabs = $('#tabs');
   tabs.innerHTML = '';
@@ -61,6 +79,49 @@ function buildCode() {
   $$('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === style())));
 }
 
+/* ---------- the watch window ---------- */
+const camel = (k) => k.replace(/_(\w)/g, (x, c) => c.toUpperCase());
+// names as the code writes them: self.max_size, max_size, or maxSize in OCR ERL
+const attrName = (k) => (lang() === 'ocr' ? camel(k) : style() === 'oop' ? 'self.' + k : k);
+
+function snapshot() {
+  const m = new Map();
+  struct.vars(S).forEach(([k, v]) => m.set('a.' + k, String(v)));
+  Object.keys(L).forEach((k) => m.set('l.' + k, formatValue(L[k], lang())));
+  return m;
+}
+
+/** Work out what changed since the previous step. */
+function noteChanges() {
+  const now = snapshot();
+  changed = new Map();
+  now.forEach((v, k) => { if (lastSnap.get(k) !== v) changed.set(k, lastSnap.has(k) ? lastSnap.get(k) : null); });
+  lastSnap = now;
+}
+
+function watchBlocks(showCode) {
+  const row = (key, name, value) => ({ name, value, changed: changed.has(key), old: changed.get(key) });
+  const blocks = [{
+    title: style() === 'oop' ? 'Attributes' : 'Global variables',
+    rows: struct.vars(S).map(([k, v]) => row('a.' + k, attrName(k), String(v)))
+  }];
+  const key = at >= 0 ? tl[at].key : null;
+  if (showCode && key && !intro) {
+    const def = struct.opMeta[key];
+    const params = def.params || [];
+    const inCall = curFrame !== null;
+    blocks.push({
+      title: `${def.name[lang()]}(${params.join(', ')})`,
+      active: !inCall,
+      rows: [...params, ...(def.locals || [])].map((n) =>
+        (n in L ? row('l.' + n, n, formatValue(L[n], lang())) : { name: n, unset: true }))
+    });
+    if (inCall) blocks.push({ title: `${struct.opMeta[curFrame].name[lang()]}()`, active: true, rows: [] });
+  }
+  if (hasResult) blocks.push({ title: 'Returned', kind: 'returned', rows: [{ name: 'value', value: formatValue(resultVal, lang()) }] });
+  return blocks;
+}
+
 /* ---------- rendering ---------- */
 function render() {
   const showCode = settings.code.value;
@@ -70,19 +131,7 @@ function render() {
   msg.textContent = intro ? (showCode ? INTRO_CODE : introPlay()) : curMsg;
   msg.classList.toggle('err', !intro && curErr);
 
-  const vars = $('#vars');
-  vars.innerHTML = '';
-  const add = (text, cls) => {
-    const c = document.createElement('span');
-    c.className = 'chip' + (cls ? ' ' + cls : '');
-    c.textContent = text;
-    vars.appendChild(c);
-  };
-  // chips use the names the code uses: max_size in Python, maxSize in OCR ERL
-  const chipName = (k) => (lang() === 'ocr' ? k.replace(/_(\w)/g, (m, c) => c.toUpperCase()) : k);
-  struct.vars(S).forEach(([k, v]) => add(chipName(k) + ' = ' + v));
-  if (showCode) Object.keys(L).forEach((k) => add(k + ' = ' + formatValue(L[k], lang())));
-  if (hasResult) add('returned: ' + formatValue(resultVal, lang()), 'ret');
+  renderWatch($('#watch'), watchBlocks(showCode));
 
   const inCall = showCode && curFrame !== null;
   setActive($('#code'), showCode && !inCall ? curLine : null);
@@ -103,7 +152,8 @@ function render() {
   $('#pointer').disabled = running;
   $('#option').disabled = running;
   $('#impl').disabled = running;
-  $('#next').disabled = !(running && runner.mode === 'step');
+  $('#next').disabled = !(running ? runner.mode === 'step' : at + 1 < tl.length);
+  $('#back').disabled = at < 0;
   $('#skip').disabled = !running;
   $$('#tabs button').forEach((b) => (b.disabled = running));
 }
@@ -136,6 +186,8 @@ function resetState() {
   curLine = null; curHl = null; curErr = false; curMsg = '';
   curFrame = null; curFrom = null;
   intro = true;
+  tl = []; at = -1;
+  lastSnap = snapshot(); changed = new Map();
   view.build(size);
   buildCode();
   render();
@@ -148,25 +200,87 @@ function shake() {
   st.classList.add('shake');
 }
 
+/** (Re)create the running operation from the state it started in. */
+function launch(entry) {
+  viewOp = entry.key;
+  buildCode();
+  S = structuredClone(entry.S0);
+  L = {}; hasResult = false; resultVal = null;
+  curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; intro = false;
+  lastSnap = snapshot(); changed = new Map();
+  runner.start(conv().ops[entry.key].gen(S, L, entry.arg));
+}
+
 function startOp(key) {
   if (runner.running) return;
-  viewOp = key;
-  buildCode();
   let arg;
   if (key === struct.valueOp) {
     const raw = $('#val').value.trim();
     arg = raw === '' ? String(Math.floor(Math.random() * 99) + 1) : raw;
     $('#val').value = '';
   }
-  L = {}; hasResult = false; resultVal = null;
-  curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; intro = false;
-  runner.start(conv().ops[key].gen(S, L, arg));
+  tl = tl.slice(0, at + 1);                 // starting something new drops any "forward" history
+  tl.push({ key, arg, S0: structuredClone(S) });
+  at = tl.length - 1;
+  launch(tl[at]);
   if (!settings.code.value) {
     runner.runAll();            // code hidden: show only the outcome
     return;
   }
   runner.advance();
   runner.schedule();
+}
+
+function setMode(mode) {
+  $$('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === mode)));
+  runner.setMode(mode);
+}
+
+/** Show step number p (1 is the first line; one past the last step is "finished") of operation i. */
+function goTo(i, p) {
+  setMode('step');                          // going back means the person is in control
+  at = i;
+  launch(tl[i]);
+  for (let n = 1; n < p; n++) runner.advance(true);
+  if (p > 1) lastSnap = snapshot();         // so only the last step's changes are highlighted
+  runner.advance();
+}
+
+/** Show operation i as finished. */
+function goToEnd(i) {
+  setMode('step');
+  at = i;
+  launch(tl[i]);
+  runner.runAll();
+}
+
+function showInitial() {
+  setMode('step');
+  runner.stop();
+  at = -1;
+  S = structuredClone(tl[0].S0);
+  L = {}; hasResult = false; resultVal = null;
+  curLine = null; curHl = null; curErr = false; curMsg = ''; curFrame = null; curFrom = null;
+  intro = true;
+  lastSnap = snapshot(); changed = new Map();
+  buildCode();
+  render();
+}
+
+function stepBack() {
+  if (at < 0) return;
+  const p = runner.finished ? runner.steps + 1 : runner.steps;   // where we are in this operation
+  if (settings.code.value && p > 1) goTo(at, p - 1);
+  else if (at === 0) showInitial();       // (with the code hidden this undoes a whole operation)
+  else goToEnd(at - 1);
+}
+
+function stepForward() {
+  if (runner.running) runner.advance();
+  else if (at + 1 < tl.length) {
+    // carry on into the next recorded operation (all of it, if the steps are hidden)
+    if (settings.code.value) goTo(at + 1, 1); else goToEnd(at + 1);
+  }
 }
 
 runner.onStep = (st) => {
@@ -176,6 +290,7 @@ runner.onStep = (st) => {
   curMsg = st.msg;
   curHl = st.hl === undefined ? null : st.hl;
   curErr = !!st.error;
+  noteChanges();
   if (st.error) shake();
   render();
 };
@@ -185,19 +300,20 @@ runner.onFinish = (v) => {
   curMsg = v.msg || 'Done.';
   curErr = !!v.error;
   if ('ret' in v) { hasResult = true; resultVal = v.ret; }
+  noteChanges();
   if (v.error) shake();
   render();
 };
 
 /* ---------- events ---------- */
-$('#next').addEventListener('click', () => runner.advance());
+$('#next').addEventListener('click', stepForward);
+$('#back').addEventListener('click', stepBack);
 $('#skip').addEventListener('click', () => runner.runAll());
 $('#reset').addEventListener('click', resetState);
 $('#val').addEventListener('keydown', (e) => { if (e.key === 'Enter') startOp(struct.valueOp); });
 
 $$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-  $$('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  runner.setMode(b.dataset.mode);
+  setMode(b.dataset.mode);
   render();
 }));
 
@@ -243,10 +359,13 @@ $('#theme').addEventListener('change', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowRight') return;
+  if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.defaultPrevented) return;
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'select') return;
-  if (runner.running && runner.mode === 'step') { e.preventDefault(); runner.advance(); }
+  const button = e.key === 'ArrowRight' ? $('#next') : $('#back');
+  if (button.disabled) return;
+  e.preventDefault();
+  if (e.key === 'ArrowRight') stepForward(); else stepBack();
 });
 
 /* ---------- choosing a structure ---------- */

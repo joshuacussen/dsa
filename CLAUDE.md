@@ -44,7 +44,8 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 
 - `index.html`, `css/style.css`
 - `js/main.js` — wires the UI together
-- `js/engine.js` — `Runner`: step, auto, or run-all over a generator
+- `js/engine.js` — `Runner`: step, auto, or run-all over a generator; counts `steps` and `finished` so a position can be recreated
+- `js/watch-view.js` — draws the watch window from blocks computed in `main.js` (`watchBlocks`)
 - `js/structures/index.js` — registry: structure → implementations. Each implementation descriptor carries its title, ops, conventions, optional `options` and `convention(get)` (when several settings pick the convention), `createView` and `vars(S)`; `main.js` is structure-agnostic
 - `js/stack-view.js`, `js/queue-view.js` — draw slots; ask the convention for `slot(S, i) -> {kind, text}`
 - `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
@@ -56,11 +57,30 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 line runs (so the highlighted line is the next to execute) and changes state after the yield. It
 returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 
+## Watch window and stepping back
+
+The watch window (`#watch`, under the visual; Joshua expects a show/hide toggle for it later) replaced
+the variable chips. Blocks: attributes (`self.x` / `x` / camelCase in ERL), the running function's frame
+with parameters and declared `locals` (op metadata, e.g. `locals: ['value']` on pop/dequeue; unassigned
+ones read "not assigned yet"), a callee frame during a call, and Returned. Changes since the previous
+step are highlighted with the old value (`noteChanges`). Frames are the start of the recursion call-frame
+stack planned for trees.
+
+**Step back works by replay:** `main.js` keeps a timeline `tl` of `{ key, arg, S0 }` (the operation, its
+argument, and a `structuredClone` of the state it started from) and `at`. Any position is recreated by
+`launch()` (clone S0, new generator) then silently advancing; `goTo(i, p)`, `goToEnd(i)`, `showInitial()`.
+This **relies on operations being deterministic** (a logic test guards it): never use randomness or
+external state inside a generator; pick random values before the operation starts (as `startOp` does).
+Starting a new operation truncates the redo history. With code hidden, Back/Next act on whole operations
+and never reveal steps.
+
 ## Layout
 
 `.app` is up to 1600px wide. A grid holds the visual card, a draggable divider (`#divider`, keyboard
 accessible, 25%–75%, remembered in `dsv.split`) and the code card; below 860px it stacks. A Zoom
-control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. Joshua uses it both
+control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code font size is
+set by a container query so the longest line of any operation (`--code-cols`, set in `buildCode`) fills the
+code panel; widening the panel enlarges the code (clamped to .8–1.5rem). Joshua uses it both
 projected in lessons and on students' laptops/Chromebooks.
 
 ## Decisions for trees (agreed with Joshua, not built yet)

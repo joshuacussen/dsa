@@ -5,7 +5,7 @@ export const OP_ORDER = ['push', 'pop', 'peek', 'isEmpty', 'isFull'];
 
 export const OP_META = {
   push:    { label: 'Push',      name: { py: 'push',     ocr: 'push' },    kind: 'procedure', params: ['value'], assigns: ['top'] },
-  pop:     { label: 'Pop',       name: { py: 'pop',      ocr: 'pop' },     kind: 'function',  params: [],        assigns: ['top'] },
+  pop:     { label: 'Pop',       name: { py: 'pop',      ocr: 'pop' },     kind: 'function',  params: [],        locals: ['value'], assigns: ['top'] },
   peek:    { label: 'Peek',      name: { py: 'peek',     ocr: 'peek' },    kind: 'function',  params: [],        assigns: [] },
   isEmpty: { label: 'Is empty?', name: { py: 'is_empty', ocr: 'isEmpty' }, kind: 'function',  params: [],        assigns: [] },
   isFull:  { label: 'Is full?',  name: { py: 'is_full',  ocr: 'isFull' },  kind: 'function',  params: [],        assigns: [] }

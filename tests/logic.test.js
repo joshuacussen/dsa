@@ -294,3 +294,33 @@ test('the listings for pushing and enqueuing contain a call to is_full', () => {
     }
   }
 });
+
+test('operations are deterministic: replaying one from a copy of its starting state gives identical steps and state', () => {
+  // Stepping back works by replaying an operation from the state it started in.
+  for (const { key, impl } of allImplementations()) {
+    const n = names(impl);
+    for (const [cid, conv] of Object.entries(impl.conventions)) {
+      const next = rng(99);
+      const S = conv.init(4);
+      for (let i = 0; i < 200; i++) {
+        const r = next();
+        const op = r < 0.45 ? n.add : r < 0.8 ? n.take : ['peek', 'isEmpty', 'isFull'][Math.floor(next() * 3)];
+        const arg = op === n.add ? String(Math.floor(next() * 99)) : undefined;
+        const copy = structuredClone(S);
+        const first = run(conv.ops[op], S, arg);
+        const again = run(conv.ops[op], copy, arg);
+        assert.deepEqual(again.steps, first.steps, `${key}/${cid}/${op}: steps differ on replay`);
+        assert.deepEqual(again.result, first.result);
+        assert.deepEqual(copy, S, `${key}/${cid}/${op}: final state differs on replay`);
+      }
+    }
+  }
+});
+
+test('pop and dequeue declare the local variable value, push and enqueue take it as a parameter', () => {
+  for (const { impl } of allImplementations()) {
+    const n = names(impl);
+    assert.deepEqual(impl.opMeta[n.take].locals, ['value']);
+    assert.deepEqual(impl.opMeta[n.add].params, ['value']);
+  }
+});

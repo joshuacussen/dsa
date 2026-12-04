@@ -14,7 +14,7 @@ export const OP_ORDER = ['enqueue', 'dequeue', 'peek', 'isEmpty', 'isFull'];
 
 export const OP_META = {
   enqueue: { label: 'Enqueue',   name: { py: 'enqueue',  ocr: 'enqueue' },  kind: 'procedure', params: ['value'], assigns: ['rear', 'length'] },
-  dequeue: { label: 'Dequeue',   name: { py: 'dequeue',  ocr: 'dequeue' },  kind: 'function',  params: [],        assigns: ['front', 'length'] },
+  dequeue: { label: 'Dequeue',   name: { py: 'dequeue',  ocr: 'dequeue' },  kind: 'function',  params: [],        locals: ['value'], assigns: ['front', 'length'] },
   peek:    { label: 'Peek',      name: { py: 'peek',     ocr: 'peek' },     kind: 'function',  params: [],        assigns: [] },
   isEmpty: { label: 'Is empty?', name: { py: 'is_empty', ocr: 'isEmpty' },  kind: 'function',  params: [],        assigns: [] },
   isFull:  { label: 'Is full?',  name: { py: 'is_full',  ocr: 'isFull' },   kind: 'function',  params: [],        assigns: [] }
