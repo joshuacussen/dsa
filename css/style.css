@@ -101,8 +101,10 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .ptr { color: var(--accent); font: 700 .85rem ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
 .floor, .ceiling { text-align: center; color: var(--muted); font: .85rem ui-monospace, Menlo, Consolas, monospace; }
 .floor { margin-top: 10px; min-height: 1.4em; }
-.output { display: flex; align-items: center; gap: 10px; margin: 8px auto 0; max-width: 100%; min-height: 40px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; font: .95rem ui-monospace, Menlo, Consolas, monospace; }
-.outlbl { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+/* The values a traversal has printed. Not drawn until there is something in it, but its space is kept so nothing jumps. */
+.output { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px auto 0; min-height: 36px; font: .95rem ui-monospace, Menlo, Consolas, monospace; }
+.output.empty { visibility: hidden; }
+.outlbl { color: var(--muted); font-size: .85rem; }
 .outvals { display: flex; flex-wrap: wrap; gap: 6px; }
 .outval { padding: 2px 9px; border-radius: 6px; background: var(--accent-soft); }
 .outval.latest { background: var(--accent); color: #fff; }
@@ -181,8 +183,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .svgstage .edge { stroke: var(--accent); stroke-width: 2; fill: none; }
 .svgstage .tcircle { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
 .svgstage .tnode.fresh .tcircle { stroke-dasharray: 5 3; }
-.svgstage .tnode.visited .tcircle { fill: var(--panel); }
-.svgstage .tnode.hl .tcircle { fill: var(--hl); }
+.svgstage .tnode.visited .tcircle, .svgstage .tnode.visited .cell.data { fill: var(--panel); }
+.svgstage .tnode.fresh .cell { stroke-dasharray: 5 3; }
+.svgstage .tnode.hl .tcircle, .svgstage .tnode.hl .cell.data { fill: var(--hl); }
 .svgstage .cellbox { fill: var(--panel); stroke: var(--border); stroke-width: 2; }
 .svgstage .tcell:not(.empty) .cellbox { fill: var(--accent-soft); stroke: var(--accent); }
 .svgstage .tcell.hl .cellbox { fill: var(--hl); }

@@ -1163,12 +1163,13 @@ test('binary tree: the navigation offers it, and it starts empty with its five o
   assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Pre-order', 'In-order', 'Post-order', 'Pre-order (iterative)', 'In-order (iterative)', 'Post-order (iterative)']);
   assert.equal(await page.locator('#sizeWrap').isVisible(), false);
   assert.equal(await page.locator('#stage .tnode').count(), 0);
+  assert.equal(await page.locator('#stage .tcell').count(), 0, 'node objects have no array under them');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });
 
-test('binary tree: smaller values go left, bigger go right, and the array underneath uses the same positions', async () => {
-  const page = await open('ds=tree');
+test('binary tree (array): smaller values go left, bigger go right, and the array underneath uses the same positions', async () => {
+  const page = await open('ds=tree&impl=bstarray');
   await buildTree(page, ['50', '30', '70', '20', '40']);
   assert.equal(await msg(page), 'Inserted 40.');
   assert.deepEqual((await treeValues(page)).sort(), ['20', '30', '40', '50', '70']);

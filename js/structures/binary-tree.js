@@ -465,7 +465,7 @@ export const binaryTree = {
   opMeta: OP_META,
   conventions: { default: convention },
   convention: () => convention,
-  createView: (stage) => new TreeView(stage),
+  createView: (stage) => new TreeView(stage, { objects: true }),
   vars: (S) => [['root', ref(S, S.root)]],
   /** A traversal is started with the root, which reads as a node (or None). */
   argText: (S, key, a, lang) => (OP_META[key].rootArg ? (a === null ? (lang === 'py' ? 'None' : 'null') : ref(S, a)) : String(a)),

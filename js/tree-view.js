@@ -12,11 +12,16 @@ import { SvgStage } from './svg-stage.js';
 
 const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 72, R = 21, CELL_H = 34, PER_ROW = 16;
 
+// node objects (opts.objects): a left pointer, the data and a right pointer, joined by arrows
+const O_SLOT = 84, O_W = 16 * O_SLOT, O_ROW = 88, O_H = 34, O_PTR = 20, O_DATA = 40, O_NODE = 2 * O_PTR + O_DATA, O_ROOT_GAP = 52;
+
 export class TreeView {
-  constructor(stage) {
-    stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output</span><span class="outvals"></span></div>';
+  constructor(stage, { objects = false } = {}) {
+    this.objects = objects;
+    stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>';
     this.note = stage.querySelector('.floor');
     this.out = stage.querySelector('.outvals');
+    this.box = stage.querySelector('.output');
     this.stage = new SvgStage(stage);
     stage.insertBefore(this.stage.svg, this.note);
     this.prev = null;
@@ -25,12 +30,13 @@ export class TreeView {
   build() { this.stage.clear(); this.prev = null; }
 
   /** Where each node in the tree sits: id -> { idx, depth, x, y }. */
-  layout(S) {
+  layout(S, width = this.objects ? O_W : W) {
     const pos = new Map();
     const walk = (id, idx, depth) => {
       if (id === null || !S.nodes[id]) return;
       const across = idx - (2 ** depth - 1);
-      pos.set(id, { idx, depth, x: (across + 0.5) * (W / 2 ** depth), y: depth * ROW_Y });
+      const row = this.objects ? O_ROW : ROW_Y;
+      pos.set(id, { idx, depth, x: (across + 0.5) * (width / 2 ** depth), y: depth * row });
       walk(S.nodes[id].left, 2 * idx + 1, depth + 1);
       walk(S.nodes[id].right, 2 * idx + 2, depth + 1);
     };
@@ -38,7 +44,84 @@ export class TreeView {
     return pos;
   }
 
+  /** The tree as linked node objects: left pointer, data, right pointer, and a root pointer above. */
+  renderObjects(S, hl, opts) {
+    const g = this.stage;
+    g.clear();
+    // only as wide as the levels in use need, so a small tree gets big nodes; a new level reshapes it (animated)
+    const depth = (id) => (id === null || !S.nodes[id] ? 0 : 1 + Math.max(depth(S.nodes[id].left), depth(S.nodes[id].right)));
+    const levels = Math.max(3, depth(S.root));
+    const width = 2 ** (levels - 1) * O_SLOT;
+    const pos = this.layout(S, width);
+    const nodes = new Map();
+    const arrows = new Map();
+    const rootX = width / 2, rootY = -(O_H / 2 + O_ROOT_GAP);
+
+    // the root pointer, above the root node (or crossed out when the tree is empty)
+    const rp = g.group('tailptr');
+    const radd = (el) => { rp.appendChild(el); return el; };
+    radd(g.text(rootX, rootY - O_H / 2 - 14, 'root', 'lbl'));
+    radd(g.rect(rootX - 22, rootY - O_H / 2, 44, O_H, 'cell ptrcell'));
+    if (S.root === null) radd(g.line(rootX - 16, rootY + O_H / 2 - 6, rootX + 16, rootY - O_H / 2 + 6, 'nullmark'));
+    else {
+      radd(g.rect(rootX - 4, rootY - 4, 8, 8, 'dot'));
+      const a = { x1: rootX, y1: rootY, x2: rootX, y2: -O_H / 2 - 2 };
+      arrows.set('root', { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
+    }
+    nodes.set('root', { el: rp, x: rootX, y: rootY });
+
+    // a node that has been made but not linked in yet waits in the top left corner
+    const place = new Map(pos);
+    if (S.fresh !== null && S.nodes[S.fresh] && !pos.has(S.fresh)) place.set(S.fresh, { x: O_NODE / 2 + 4, y: 0, loose: true });
+
+    for (const [id, p] of place) {
+      const n = S.nodes[id];
+      const grp = g.group('tnode' + (p.loose ? ' fresh' : '') + (S.visited.includes(id) ? ' visited' : '') + (hl === id ? ' hl' : ''));
+      const add = (el) => { grp.appendChild(el); return el; };
+      const x0 = p.x - O_NODE / 2, y0 = p.y - O_H / 2;
+      add(g.rect(x0, y0, O_PTR, O_H, 'cell next'));
+      add(g.rect(x0 + O_PTR, y0, O_DATA, O_H, 'cell data'));
+      add(g.rect(x0 + O_PTR + O_DATA, y0, O_PTR, O_H, 'cell next'));
+      if (n.data !== undefined) add(g.text(p.x, p.y, n.data, 'val'));
+      for (const side of ['left', 'right']) {
+        const cx = side === 'left' ? x0 + O_PTR / 2 : x0 + O_PTR + O_DATA + O_PTR / 2;
+        const child = n[side];
+        if (child === undefined) continue;                       // the constructor has not set it yet
+        if (child === null) { add(g.line(cx - 6, p.y + O_H / 2 - 7, cx + 6, p.y - O_H / 2 + 7, 'nullmark')); continue; }
+        add(g.rect(cx - 4, p.y - 4, 8, 8, 'dot'));
+        const c = pos.get(child);
+        if (c) {
+          const a = { x1: cx, y1: p.y, x2: c.x, y2: c.y - O_H / 2 - 2 };
+          arrows.set('e' + child, { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
+        }
+      }
+      nodes.set(id, { el: grp, x: p.x, y: p.y });
+    }
+
+    const from = g.settled;
+    const box = g.fit({ minWidth: width + 40, minHeight: (levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60, defer: true, align: 'start' });
+    const prev = this.prev;
+    this.prev = SvgStage.snapshot(nodes, arrows);
+    this.finish(S, opts, { nodes, arrows, prev, from, box });
+  }
+
+  /** The note and the output area, then the move to the new drawing (animated when asked). */
+  finish(S, opts, { nodes, arrows, prev, from, box }) {
+    const g = this.stage;
+    this.note.textContent = S.root === null ? 'root is empty (no nodes)' : '';
+    this.box.classList.toggle('empty', S.output.length === 0);
+    this.out.replaceChildren(...S.output.map((v, i) => {
+      const e = document.createElement('span');
+      e.className = 'outval' + (i === S.output.length - 1 ? ' latest' : '');
+      e.textContent = v;
+      return e;
+    }));
+    if (!opts.animate || !prev || !from) { g.setView(box); return; }
+    g.morph({ nodes, arrows, prev, from, box, ms: opts.animate });
+  }
+
   render(S, convention, hl, opts = {}) {
+    if (this.objects) return this.renderObjects(S, hl, opts);
     const g = this.stage;
     g.clear();
     const pos = this.layout(S);
@@ -93,16 +176,6 @@ export class TreeView {
     const box = g.fit({ minWidth: W + 40, minHeight: 3 * ROW_Y + 120, defer: true, align: 'start' });
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, edges);
-    this.note.textContent = S.root === null ? 'root is empty (no nodes)' : '';
-    // what the traversal has printed so far, one chip per value (the newest is marked)
-    this.out.replaceChildren(...S.output.map((v, i) => {
-      const e = document.createElement('span');
-      e.className = 'outval' + (i === S.output.length - 1 ? ' latest' : '');
-      e.textContent = v;
-      return e;
-    }));
-
-    if (!opts.animate || !prev || !from) { g.setView(box); return; }
-    g.morph({ nodes, arrows: edges, prev, from, box, ms: opts.animate });
+    this.finish(S, opts, { nodes, arrows: edges, prev, from, box });
   }
 }
