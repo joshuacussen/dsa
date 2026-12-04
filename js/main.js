@@ -1,27 +1,27 @@
 import { settings, update } from './settings.js';
-import { stack, OP_ORDER, OP_META } from './structures/stack.js';
+import { structures, STRUCTURE_IDS } from './structures/index.js';
 import { Runner } from './engine.js';
-import { StackView } from './stack-view.js';
 import { listing, renderListing, setActive, formatValue } from './code-view.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
 
 const INTRO_CODE = 'Choose an operation. In step mode you move through the code one line at a time.';
-const INTRO_PLAY = 'Try the operations and watch how the stack behaves.';
+const introPlay = () => `Try the operations and watch how the ${struct.noun} behaves.`;
 
 const runner = new Runner();
-const view = new StackView({ stack: $('#stack'), floor: $('#floor'), ceiling: $('#ceiling'), legend: $('#legend') });
 
+let struct = structures[settings.ds.value];   // the structure being shown
+let view = null;                              // its view, built in setStructure()
 let size = 6;
-let S = null;               // the stack's state
+let S = null;               // the structure's state
 let L = {};                 // local variables of the running operation
 let viewOp = 'push';        // which listing the code panel shows
 let curLine = null, curMsg = '', curErr = false, curHl = null;
 let hasResult = false, resultVal = null;
 let intro = true;
 
-const conv = () => stack.conventions[settings.top.value];
+const conv = () => struct.conventions[settings[struct.pointerKey].value];
 const lang = () => settings.lang.value;
 const style = () => settings.style.value;
 
@@ -35,11 +35,11 @@ function buildCode() {
 
   const tabs = $('#tabs');
   tabs.innerHTML = '';
-  [...OP_ORDER, 'setup'].forEach((k) => {
+  [...struct.opOrder, 'setup'].forEach((k) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.view = k;
-    b.textContent = k === 'setup' ? 'setup' : OP_META[k].name[lang()] + '()';
+    b.textContent = k === 'setup' ? 'setup' : struct.opMeta[k].name[lang()] + '()';
     b.setAttribute('aria-pressed', String(k === viewOp));
     tabs.appendChild(b);
   });
@@ -53,7 +53,7 @@ function render() {
   view.render(S, conv(), showCode ? curHl : null);
 
   const msg = $('#msg');
-  msg.textContent = intro ? (showCode ? INTRO_CODE : INTRO_PLAY) : curMsg;
+  msg.textContent = intro ? (showCode ? INTRO_CODE : introPlay()) : curMsg;
   msg.classList.toggle('err', !intro && curErr);
 
   const vars = $('#vars');
@@ -64,8 +64,7 @@ function render() {
     c.textContent = text;
     vars.appendChild(c);
   };
-  add('top = ' + S.top);
-  add('size = ' + S.size);
+  struct.vars(S).forEach(([k, v]) => add(k + ' = ' + v));
   if (showCode) Object.keys(L).forEach((k) => add(k + ' = ' + formatValue(L[k], lang())));
   if (hasResult) add('returned: ' + formatValue(resultVal, lang()), 'ret');
 
@@ -88,14 +87,15 @@ function applyVisibility() {
   $('#grid').classList.toggle('no-code', !showCode);
   $('#showCodeWrap').hidden = settings.code.locked;
   $('#showCode').checked = showCode;
-  $('#pointerWrap').hidden = settings.top.locked;
+  $('#pointerWrap').hidden = settings[struct.pointerKey].locked;
+  $$('#nav [data-ds]').forEach((b) => { b.hidden = settings.ds.locked; });
   $('#langSeg').hidden = settings.lang.locked;
   $('#styleSeg').hidden = settings.style.locked;
   document.body.classList.toggle('no-vars', !settings.vars);
 }
 
 /* ---------- running operations ---------- */
-function resetStack() {
+function resetState() {
   runner.stop();
   S = conv().init(size);
   L = {};
@@ -119,7 +119,7 @@ function startOp(key) {
   viewOp = key;
   buildCode();
   let arg;
-  if (key === 'push') {
+  if (key === struct.valueOp) {
     const raw = $('#val').value.trim();
     arg = raw === '' ? String(Math.floor(Math.random() * 99) + 1) : raw;
     $('#val').value = '';
@@ -156,8 +156,8 @@ runner.onFinish = (v) => {
 /* ---------- events ---------- */
 $('#next').addEventListener('click', () => runner.advance());
 $('#skip').addEventListener('click', () => runner.runAll());
-$('#reset').addEventListener('click', resetStack);
-$('#val').addEventListener('keydown', (e) => { if (e.key === 'Enter') startOp('push'); });
+$('#reset').addEventListener('click', resetState);
+$('#val').addEventListener('keydown', (e) => { if (e.key === 'Enter') startOp(struct.valueOp); });
 
 $$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
   $$('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -184,8 +184,8 @@ $('#tabs').addEventListener('click', (e) => {
   buildCode(); render();
 });
 
-$('#pointer').addEventListener('change', (e) => { update('top', e.target.value); resetStack(); });
-$('#size').addEventListener('change', (e) => { size = Number(e.target.value); resetStack(); });
+$('#pointer').addEventListener('change', (e) => { update(struct.pointerKey, e.target.value); resetState(); });
+$('#size').addEventListener('change', (e) => { size = Number(e.target.value); resetState(); });
 
 $('#showCode').addEventListener('change', (e) => {
   update('code', e.target.checked);
@@ -207,17 +207,48 @@ document.addEventListener('keydown', (e) => {
   if (runner.running && runner.mode === 'step') { e.preventDefault(); runner.advance(); }
 });
 
-/* ---------- init ---------- */
-(function init() {
-  const ops = $('#ops');
-  OP_ORDER.forEach((k) => {
+/* ---------- choosing a structure ---------- */
+function setStructure(id) {
+  runner.stop();
+  struct = structures[id];
+  viewOp = struct.opOrder[0];
+  view = struct.createView($('#stage'));
+
+  $('#h-ds').textContent = struct.title;
+  $('#pointerLabel').textContent = struct.pointerLabel;
+  $('#reset').textContent = struct.clearLabel;
+  $('#val').setAttribute('aria-label', 'Value to ' + struct.valueOp);
+  $('#pointer').value = settings[struct.pointerKey].value;
+  $$('#nav [data-ds]').forEach((b) => b.setAttribute('aria-current', b.dataset.ds === id ? 'page' : 'false'));
+
+  const ops = $('#opBtns');
+  ops.innerHTML = '';
+  struct.opOrder.forEach((k) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn' + (k === 'push' ? ' primary' : '');
+    b.className = 'btn' + (k === struct.valueOp ? ' primary' : '');
     b.dataset.op = k;
-    b.textContent = OP_META[k].label;
+    b.textContent = struct.opMeta[k].label;
     b.addEventListener('click', () => startOp(k));
     ops.appendChild(b);
+  });
+  resetState();
+}
+
+/* ---------- init ---------- */
+(function init() {
+  const nav = $('#nav');
+  STRUCTURE_IDS.slice().reverse().forEach((id) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.ds = id;
+    b.textContent = structures[id].nav;
+    b.addEventListener('click', () => {
+      if (runner.running || id === struct.id) return;
+      update('ds', id);
+      setStructure(id);
+    });
+    nav.prepend(b);
   });
 
   const sel = $('#size');
@@ -227,9 +258,8 @@ document.addEventListener('keydown', (e) => {
     if (n === size) o.selected = true;
     sel.appendChild(o);
   }
-  $('#pointer').value = settings.top.value;
   runner.delay = 1300 - Number($('#speed').value) * 110;
 
   applyVisibility();
-  resetStack();
+  setStructure(struct.id);
 })();

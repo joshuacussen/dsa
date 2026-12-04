@@ -3,8 +3,8 @@
 Interactive, browser-based visualisations for teaching data structures (and, later, algorithms).
 No build step: plain HTML, CSS and JavaScript modules.
 
-Currently: **array-based stack**, with two pointer conventions (`top` = last item or next free slot),
-Python or OCR pseudocode, and OOP or procedural code.
+Currently: an **array-based stack** and a **circular queue**, each with two pointer conventions (`top` or
+`rear` = last item or next free slot), Python or OCR pseudocode, and OOP or procedural code.
 
 ## Running locally
 
@@ -22,7 +22,9 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 
 | Option | Effect |
 |---|---|
-| `?top=last-item` or `?top=next-free` | Which convention `top` uses |
+| `?ds=stack` or `?ds=queue` | Which structure to show (hides the navigation) |
+| `?top=last-item` or `?top=next-free` | Which convention the stack's `top` uses |
+| `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |
 | `?style=oop` or `?style=procedural` | How the code is written |
 | `?lang=python` or `?lang=ocr` | Which language the code is shown in |
 | `?code=off` | Hide the code completely (no toggle) |
@@ -33,8 +35,18 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 
 ## Structure
 
-- `js/structures/` — one file per variant (`stack-last-item.js`, `stack-next-free.js`), registered in `stack.js`
+- `js/structures/` — one file per variant (`stack-last-item.js`, `queue-next-free.js`, ...), registered in `stack.js` / `queue.js`, which are listed in `index.js`
 - `js/engine.js` — runs an operation step by step, automatically, or all at once
-- `js/stack-view.js` — draws the stack
+- `js/stack-view.js`, `js/queue-view.js` — draw each structure
 - `js/code-view.js` — expands code listings for the chosen language and style
 - `js/settings.js` — URL options and remembered settings
+
+## Tests
+
+```
+npm install     # only needed if Playwright is not already installed globally
+npm test
+```
+
+`tests/logic.test.js` runs every generator against a reference model (no browser).
+`tests/ui.test.js` serves the folder and drives it with Playwright.

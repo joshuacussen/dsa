@@ -1,0 +1,14 @@
+{
+  "name": "dsa-visualiser",
+  "private": true,
+  "type": "module",
+  "description": "Interactive data structure visualisations. No build step; this file only exists to run the tests.",
+  "scripts": {
+    "test": "node --test tests/logic.test.js tests/ui.test.js",
+    "test:logic": "node --test tests/logic.test.js",
+    "test:ui": "node --test tests/ui.test.js"
+  },
+  "devDependencies": {
+    "playwright": "*"
+  }
+}

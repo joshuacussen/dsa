@@ -18,9 +18,8 @@
 <div class="app">
   <header>
     <h1>Data structure visualiser</h1>
-    <nav aria-label="Data structures">
-      <button aria-current="page">Stack</button>
-      <button disabled title="Coming soon">Queue</button>
+    <nav aria-label="Data structures" id="nav">
+      <!-- Stack and queue buttons are added by main.js -->
       <button disabled title="Coming soon">Tree</button>
       <button disabled title="Coming soon">Binary tree</button>
     </nav>
@@ -31,11 +30,12 @@
   </header>
 
   <div class="grid" id="grid">
-    <section class="card" aria-labelledby="h-stack">
-      <h2 id="h-stack">Array-based stack</h2>
+    <section class="card" aria-labelledby="h-ds">
+      <h2 id="h-ds">Array-based stack</h2>
 
       <div class="row" id="ops">
-        <input id="val" type="text" maxlength="4" placeholder="random" aria-label="Value to push">
+        <input id="val" type="text" maxlength="4" placeholder="random" aria-label="Value to add">
+        <span class="opbtns" id="opBtns"></span>
       </div>
 
       <div class="row" id="steps">
@@ -49,21 +49,18 @@
       </div>
 
       <div class="row">
-        <label class="small" id="pointerWrap">top points to
-          <select id="pointer" aria-label="What top points to">
+        <label class="small" id="pointerWrap"><span id="pointerLabel">top points to</span>
+          <select id="pointer" aria-label="What the pointer points to">
             <option value="last-item">the last item</option>
             <option value="next-free">the next free slot</option>
           </select>
         </label>
-        <label class="small">Size <select id="size" aria-label="Stack size"></select></label>
+        <label class="small">Size <select id="size" aria-label="Size"></select></label>
         <button class="btn" id="reset" type="button">Clear stack</button>
       </div>
 
       <div class="stage" id="stage">
-        <div class="ceiling" id="ceiling"></div>
-        <div class="stack" id="stack"></div>
-        <div class="floor" id="floor"></div>
-        <p class="legend" id="legend"></p>
+        <!-- the structure's view fills this in -->
       </div>
 
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
