@@ -793,6 +793,10 @@ test('left column: operations, then stepping, then the visualisation, then the w
   assert.equal(await page.locator('#next').innerText(), 'Step forward');
   assert.equal(await page.locator('#skip').innerText(), 'Finish');
   assert.equal(await page.locator('#side #codeCard').count(), 1, 'the code stays on the right');
+  const codeBox = await page.locator('#codeCard').boundingBox();
+  const stackBox = await page.locator('#stackCard').boundingBox();
+  assert.ok(stackBox.y >= codeBox.y + codeBox.height - 1, 'the call stack is under the code');
+  assert.equal(await page.locator('.hint').count(), 0, 'no hint under the step card');
   await page.uncheck('#showCode');
   assert.equal(await page.locator('#stepCard').isVisible(), false, 'stepping is hidden with the code');
   assert.equal(await page.locator('#watchCard').isVisible(), true);

@@ -78,7 +78,7 @@ and never reveal steps.
 ## Layout
 
 `.app` is up to 1600px wide. A grid holds the main column (`.main`: separate cards `#opsCard` operations and settings, `#stepCard` stepping, `#visualCard` the visualisation and message, `#watchCard` the watch window), a draggable divider (`#divider`, keyboard
-accessible, 25%–75%, remembered in `dsv.split`) and the right column (`#side`: `#stackCard`, `#codeCard`); below 860px it stacks in that order. A Zoom
+accessible, 25%–75%, remembered in `dsv.split`) and the right column (`#side`: `#codeCard`, then `#stackCard` under it); below 860px it stacks in that order. A Zoom
 control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code and watch window text size is a
 setting (header "Code size", `?codesize=s|m|l|xl`, CSS variable `--code-size`); an earlier automatic scaling
 by container query was removed because Joshua did not like the size changing. The step controls are their own

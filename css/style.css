@@ -154,5 +154,4 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .callbox { margin-top: 10px; }
 .callbox h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
 .callbox .code { border-color: var(--accent); }
-.hint { font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
