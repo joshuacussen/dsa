@@ -3,17 +3,18 @@
    Errors are raised as exceptions, so the operation stops at that line. */
 
 import { OP_META, makeSetup, RAISE } from './stack-shared.js';
+import { call } from './call.js';
 
 const lines = {
   push: [
-    { id: 'if',    ind: 1, py: 'if {top} == {size} - 1:',  ocr: 'if {top} == {size} - 1 then' },
+    { id: 'if',    ind: 1, py: 'if {is_full}():', ocr: 'if isFull() then' },
     { id: 'raise', ind: 2, ...RAISE('Stack overflow') },
     { id: 'endif', ind: 1, py: null,                       ocr: 'endif' },
     { id: 'inc',   ind: 1, py: '{top} = {top} + 1',        ocr: '{top} = {top} + 1' },
     { id: 'set',   ind: 1, py: '{items}[{top}] = value',   ocr: '{items}[{top}] = value' }
   ],
   pop: [
-    { id: 'if',    ind: 1, py: 'if {top} == -1:',          ocr: 'if {top} == -1 then' },
+    { id: 'if',    ind: 1, py: 'if {is_empty}():', ocr: 'if isEmpty() then' },
     { id: 'raise', ind: 2, ...RAISE('Stack underflow') },
     { id: 'endif', ind: 1, py: null,                       ocr: 'endif' },
     { id: 'read',  ind: 1, py: 'value = {items}[{top}]',   ocr: 'value = {items}[{top}]' },
@@ -21,7 +22,7 @@ const lines = {
     { id: 'ret',   ind: 1, py: 'return value',             ocr: 'return value' }
   ],
   peek: [
-    { id: 'if',    ind: 1, py: 'if {top} == -1:',          ocr: 'if {top} == -1 then' },
+    { id: 'if',    ind: 1, py: 'if {is_empty}():', ocr: 'if isEmpty() then' },
     { id: 'raise', ind: 2, ...RAISE('Stack is empty') },
     { id: 'endif', ind: 1, py: null,                       ocr: 'endif' },
     { id: 'ret',   ind: 1, py: 'return {items}[{top}]',    ocr: 'return {items}[{top}]' }
@@ -37,8 +38,9 @@ const lines = {
 function* push(S, L, v) {
   L.value = v;
   yield { line: 'def', msg: `Call push(${v}). We want to put ${v} on top of the stack.` };
-  const full = S.top === S.size - 1;
-  yield { line: 'if', msg: `Is the stack full? top is ${S.top} and size - 1 is ${S.size - 1}, so the answer is ${full ? 'yes' : 'no'}.` };
+  yield { line: 'if', msg: 'First ask whether the stack is full, by calling isFull().' };
+  const full = yield* call('if', 'isFull', isFull(S));
+  yield { line: 'if', msg: `isFull() gave back ${full ? 'true' : 'false'}, so the stack is ${full ? 'full' : 'not full'}.` };
   if (full) {
     yield { line: 'raise', msg: 'The stack is full, so there is no room. An exception is raised and push stops here. Nothing changes.', error: true };
     return { msg: 'Exception: Stack overflow', error: true };
@@ -52,8 +54,9 @@ function* push(S, L, v) {
 
 function* pop(S, L) {
   yield { line: 'def', msg: 'Call pop(). We want to remove the top item and give it back.' };
-  const empty = S.top === -1;
-  yield { line: 'if', msg: `Is the stack empty? top is ${S.top}, and -1 means empty, so the answer is ${empty ? 'yes' : 'no'}.` };
+  yield { line: 'if', msg: 'First ask whether the stack is empty, by calling isEmpty().' };
+  const empty = yield* call('if', 'isEmpty', isEmpty(S));
+  yield { line: 'if', msg: `isEmpty() gave back ${empty ? 'true' : 'false'}, so the stack is ${empty ? 'empty' : 'not empty'}.` };
   if (empty) {
     yield { line: 'raise', msg: 'There is nothing to remove. An exception is raised and pop stops here, so nothing is returned.', error: true };
     return { msg: 'Exception: Stack underflow', error: true };
@@ -69,8 +72,9 @@ function* pop(S, L) {
 
 function* peek(S) {
   yield { line: 'def', msg: 'Call peek(). We want to look at the top item without removing it.' };
-  const empty = S.top === -1;
-  yield { line: 'if', msg: `Is the stack empty? top is ${S.top}, so the answer is ${empty ? 'yes' : 'no'}.` };
+  yield { line: 'if', msg: 'First ask whether the stack is empty, by calling isEmpty().' };
+  const empty = yield* call('if', 'isEmpty', isEmpty(S));
+  yield { line: 'if', msg: `isEmpty() gave back ${empty ? 'true' : 'false'}, so the stack is ${empty ? 'empty' : 'not empty'}.` };
   if (empty) {
     yield { line: 'raise', msg: 'There is nothing to look at. An exception is raised and peek stops here, so nothing is returned.', error: true };
     return { msg: 'Exception: Stack is empty', error: true };

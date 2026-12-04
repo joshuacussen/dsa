@@ -1,6 +1,8 @@
 /* Settings come from the URL (which locks them) or from localStorage (which remembers them).
 
-   ?top=last-item | next-free     which convention the top pointer uses
+   ?ds=stack | queue              which data structure to show (hides the navigation)
+   ?top=last-item | next-free     which convention the stack's top pointer uses
+   ?rear=last-item | next-free    which convention the queue's rear pointer uses
    ?style=oop | procedural        how the code is written
    ?lang=python | ocr             which language the code is shown in
    ?code=off                      hide the code completely (no toggle)
@@ -47,7 +49,9 @@ else if (codeParam === 'on') code = { value: true, locked: false, fromUrl: true 
 else code = { value: read('code') === 'on', locked: false };
 
 export const settings = {
+  ds: choice('ds', ['stack', 'queue'], 'stack'),
   top: choice('top', ['last-item', 'next-free'], 'last-item'),
+  rear: choice('rear', ['last-item', 'next-free'], 'last-item'),
   style: choice('style', ['oop', 'proc'], 'oop'),
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,

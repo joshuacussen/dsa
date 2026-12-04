@@ -16,7 +16,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 
 ## Current state
 
-Array-based **stack** only. Nav entries for Queue, Tree and Binary tree exist but are disabled.
+Array-based **stack** and **circular queue**. Nav entries for Tree and Binary tree exist but are disabled.
 
 Variants, all rendered from the same data:
 
@@ -40,7 +40,8 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 - `index.html`, `css/style.css`
 - `js/main.js` — wires the UI together
 - `js/engine.js` — `Runner`: step, auto, or run-all over a generator
-- `js/stack-view.js` — draws slots; asks the convention for `slot(S, i) -> {kind, text}`
+- `js/structures/index.js` — registry. Each structure descriptor (`stack.js`, `queue.js`) carries its title, ops, conventions, `createView` and `vars(S)`; `main.js` is structure-agnostic
+- `js/stack-view.js`, `js/queue-view.js` — draw slots; ask the convention for `slot(S, i) -> {kind, text}`
 - `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
 - `js/settings.js` — URL params (lock a setting) and localStorage (remember it)
 - `js/structures/stack*.js` — one file per convention, registered in `stack.js`
@@ -52,22 +53,23 @@ returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 
 ## Next steps (Joshua's wishes)
 
-1. Queue (circular queue is the real test of whether the design scales), then trees and binary
-   trees (insert, delete, pre/in/post-order traversal).
+1. Trees and binary trees (insert, delete, pre/in/post-order traversal).
 2. Searching and sorting algorithm visualisers later, hence the repo name.
 3. Ideas not yet built: predict-then-reveal mode ("what will the stack look like after these
    operations?"), linked-list-based variants, per-structure drawing in a separate view file.
-4. The stack-specific drawing in `stack-view.js` needs queue and tree equivalents; consider a
-   small view interface once a second structure exists.
+4. Views share an informal interface (`build(size)`, `render(S, convention, hl)`); trees will need a different one.
+5. Queue is drawn as a row, not a ring; a ring view would suit the circular idea.
 
 ## Testing
 
-No test suite yet. Headless checks used so far: serve the folder, drive it with Playwright, and
-assert on the DOM (the variable chips, `#msg`, `.box` classes, `.ln.active`). Worth keeping as
-`tests/` when it grows. Check every combination of convention, language and style, and both
-code-hidden and code-visible modes.
+`npm test` runs `tests/logic.test.js` (generators vs a reference model, no browser) and
+`tests/ui.test.js` (Playwright, asserting on chips, `#msg`, `.box` classes, `.ln.active`). Playwright
+is loaded from `node_modules` or the global install. Add a case for each new structure/convention.
 
 ## Gotchas
+
+- Queue state keeps a `live` array (drawing aid) so slots turn live/ghost at the right step; queue `length` distinguishes full from empty. OCR uses `MOD`, Python `%`.
+- The code card is `hidden` but its listing is still in the DOM when code is off.
 
 - GitHub Pages must be enabled manually (Settings → Pages → `main`, root).
 - A step's highlighted line is the one *about to* run; state shown with it is the state before it runs.

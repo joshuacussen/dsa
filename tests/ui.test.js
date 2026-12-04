@@ -1,0 +1,283 @@
+/* UI tests: serve the folder, drive it with Playwright, assert on the DOM
+   (variable chips, #msg, .box classes, .ln.active). */
+
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, loadPlaywright } from './helpers.js';
+
+let server, browser;
+
+before(async () => {
+  server = await serve();
+  const { chromium } = await loadPlaywright();
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await server?.close();
+});
+
+async function open(query = '') {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(server.url + (query ? '?' + query : ''));
+  await page.waitForSelector('#opBtns button');
+  page.errors = errors;
+  page.ctx = ctx;
+  return page;
+}
+
+const op = (page, name) => page.click(`[data-op="${name}"]`);
+const msg = (page) => page.locator('#msg').innerText();
+const chips = async (page) => {
+  const out = {};
+  for (const t of await page.locator('#vars .chip').allInnerTexts()) {
+    const [k, v] = t.split(' = ');
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+};
+const live = (page) => page.locator('.box.live').allInnerTexts();
+async function finishOp(page, name, value) {
+  if (value !== undefined) await page.fill('#val', value);
+  await op(page, name);
+  if (await page.locator('#skip').isEnabled()) await page.click('#skip');
+}
+
+/* ---------- code hidden (the default) ---------- */
+for (const [ds, add, take, conv] of [
+  ['stack', 'push', 'pop', 'top'],
+  ['queue', 'enqueue', 'dequeue', 'rear']
+]) {
+  for (const pointer of ['last-item', 'next-free']) {
+    test(`${ds}/${pointer}: code hidden runs instantly and describes outcomes only`, async () => {
+      const page = await open(`ds=${ds}&${conv}=${pointer}`);
+      assert.equal(await page.locator('#codeCard').isVisible(), false);
+      assert.equal(await page.locator('#steps').isVisible(), false);
+
+      await finishOp(page, add, '5');
+      assert.match(await msg(page), new RegExp(`^${add === 'push' ? 'Pushed' : 'Enqueued'} 5\\.$`));
+      await finishOp(page, add, '6');
+      assert.deepEqual(await live(page), ['5', '6']);
+
+      await finishOp(page, take);
+      assert.match(await msg(page), /^(Popped|Dequeued) /);
+      assert.doesNotMatch(await msg(page), /items\[|%|\bMOD\b/);
+      assert.deepEqual(page.errors, []);
+      await page.ctx.close();
+    });
+  }
+}
+
+test('stack: fills, overflows, empties, underflows', async () => {
+  const page = await open('ds=stack&top=last-item');
+  for (let i = 1; i <= 6; i++) await finishOp(page, 'push', String(i));
+  await finishOp(page, 'push', '7');
+  assert.equal(await msg(page), 'Exception: Stack overflow');
+  assert.ok(await page.locator('#msg.err').count());
+  for (let i = 0; i < 6; i++) await finishOp(page, 'pop');
+  await finishOp(page, 'pop');
+  assert.equal(await msg(page), 'Exception: Stack underflow');
+  assert.deepEqual(await chips(page), { top: '-1', size: '6' });
+  await page.ctx.close();
+});
+
+test('queue: first in, first out, and the queue wraps round the array', async () => {
+  const page = await open('ds=queue&rear=last-item');
+  await page.selectOption('#size', '3');
+  for (const v of ['a', 'b', 'c']) await finishOp(page, 'enqueue', v);
+  await finishOp(page, 'enqueue', 'z');
+  assert.equal(await msg(page), 'Exception: Queue overflow');
+  await finishOp(page, 'dequeue');
+  assert.equal(await msg(page), 'Dequeued a.');           // first in, first out
+  await finishOp(page, 'dequeue');
+  await finishOp(page, 'enqueue', 'd');                    // wraps into slot 0
+  assert.deepEqual(await chips(page), { front: '2', rear: '0', length: '2', size: '3' });
+  assert.equal(await page.locator('.qslot .box').nth(0).innerText(), 'd');
+  assert.deepEqual(await live(page), ['d', 'c']);       // left to right: slot 0 then slot 2
+  await finishOp(page, 'dequeue'); await finishOp(page, 'dequeue');
+  await finishOp(page, 'dequeue');
+  assert.equal(await msg(page), 'Exception: Queue underflow');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('queue: front and rear labels are drawn under the right slots', async () => {
+  const page = await open('ds=queue&rear=next-free');
+  await finishOp(page, 'enqueue', '1');
+  await finishOp(page, 'enqueue', '2');
+  const labels = await page.locator('.qslot .ptr').allInnerTexts();
+  assert.match(labels[0], /front/);
+  assert.match(labels[2], /rear/);
+  await page.ctx.close();
+});
+
+/* ---------- code visible ---------- */
+for (const [ds, add, conv, firstLine] of [
+  ['stack', 'push', 'top', null],
+  ['queue', 'enqueue', 'rear', null]
+]) {
+  for (const pointer of ['last-item', 'next-free']) {
+    for (const lang of ['python', 'ocr']) {
+      for (const style of ['oop', 'procedural']) {
+        test(`${ds}/${pointer}/${lang}/${style}: stepping always highlights exactly one line`, async () => {
+          const page = await open(`ds=${ds}&${conv}=${pointer}&lang=${lang}&style=${style}&code=on`);
+          await page.check('#showCode').catch(() => {});       // already on; harmless
+          assert.ok(await page.locator('#codeCard').isVisible());
+          for (const name of await page.locator('[data-op]').evaluateAll((bs) => bs.map((b) => b.dataset.op))) {
+            await page.fill('#val', '9').catch(() => {});
+            await op(page, name);
+            let guard = 20;
+            while (await page.locator('#next').isEnabled() && guard--) {
+              assert.equal(await page.locator('.ln.active').count(), 1, `${name}: one active line`);
+              await page.click('#next');
+            }
+            assert.equal(await page.locator('.ln.active').count(), 0, 'no active line when finished');
+          }
+          assert.deepEqual(page.errors, []);
+          await page.ctx.close();
+        });
+      }
+    }
+  }
+}
+
+test('queue code: Python OOP uses self., MOD appears only in OCR, procedural declares globals', async () => {
+  let page = await open('ds=queue&rear=last-item&lang=python&style=oop&code=on');
+  let code = await page.locator('#code').innerText();
+  assert.match(code, /self\.rear = \(self\.rear \+ 1\) % self\.size/);
+  await page.ctx.close();
+
+  page = await open('ds=queue&rear=last-item&lang=python&style=procedural&code=on');
+  code = await page.locator('#code').innerText();
+  assert.match(code, /global rear, length/);
+  await page.click('[data-view="dequeue"]');
+  assert.match(await page.locator('#code').innerText(), /global front, length/);
+  await page.ctx.close();
+
+  page = await open('ds=queue&rear=next-free&lang=ocr&style=procedural&code=on');
+  code = await page.locator('#code').innerText();
+  assert.match(code, /rear = \(rear \+ 1\) MOD size/);
+  assert.doesNotMatch(code, /%/);
+  await page.ctx.close();
+});
+
+test('queue code: the order of steps follows the convention', async () => {
+  const order = {};
+  for (const pointer of ['last-item', 'next-free']) {
+    const page = await open(`ds=queue&rear=${pointer}&lang=python&style=oop&code=on`);
+    await page.fill('#val', '4');
+    await op(page, 'enqueue');
+    const seen = [];
+    while (await page.locator('#next').isEnabled()) {
+      seen.push(await page.locator('.ln.active').innerText());
+      await page.click('#next');
+    }
+    order[pointer] = seen.map((t) => t.replace(/^\d+\s*/, '').trim());
+    await page.ctx.close();
+  }
+  const idx = (pointer, re) => order[pointer].findIndex((t) => re.test(t));
+  assert.ok(idx('last-item', /rear = /) < idx('last-item', /items\[/));
+  assert.ok(idx('next-free', /items\[/) < idx('next-free', /rear = /));
+});
+
+/* ---------- navigation and URL options ---------- */
+test('navigation switches structure, keeps language and style, and resets state', async () => {
+  const page = await open('lang=ocr&style=procedural&code=on');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Array-based stack');
+  await finishOp(page, 'push', '3');
+  await page.click('#nav [data-ds="queue"]');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue');
+  assert.deepEqual(await live(page), []);
+  assert.ok(await page.locator('[data-op="enqueue"]').count());
+  assert.equal(await page.locator('[data-op="push"]').count(), 0);
+  assert.equal(await page.locator('#nav [data-ds="queue"]').getAttribute('aria-current'), 'page');
+  assert.match(await page.locator('#pointerWrap').innerText(), /rear points to/);
+  assert.match(await page.locator('#code').innerText(), /procedure enqueue\(value\)/);
+  await page.click('#nav [data-ds="stack"]');
+  assert.ok(await page.locator('[data-op="push"]').count());
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('?ds= fixes the structure and hides the navigation buttons', async () => {
+  const page = await open('ds=queue');
+  assert.equal(await page.locator('#nav [data-ds]').first().isVisible(), false);
+  assert.equal(await page.locator('#h-ds').textContent(), 'Circular queue');
+  await page.ctx.close();
+});
+
+test('?rear= locks the queue convention and hides its control; ?top= does not affect the queue', async () => {
+  const page = await open('ds=queue&rear=next-free&top=last-item');
+  assert.equal(await page.locator('#pointerWrap').isVisible(), false);
+  await finishOp(page, 'enqueue', '1');
+  assert.deepEqual(await chips(page), { front: '0', rear: '1', length: '1', size: '6' });
+  await page.ctx.close();
+});
+
+test('?vars=off hides the pointers and variable chips for the queue', async () => {
+  const page = await open('ds=queue&vars=off');
+  await finishOp(page, 'enqueue', '1');
+  assert.equal(await page.locator('#vars').isVisible(), false);
+  assert.equal(await page.locator('.qslot .ptr').first().isVisible(), false);
+  await page.ctx.close();
+});
+
+/* ---------- calling isEmpty ---------- */
+for (const [ds, take, callee, pyName] of [
+  ['stack', 'pop', 'isEmpty', 'is_empty'], ['queue', 'dequeue', 'isEmpty', 'is_empty'],
+  ['stack', 'push', 'isFull', 'is_full'], ['queue', 'enqueue', 'isFull', 'is_full']
+]) {
+  test(`${ds}: ${take} shows ${pyName}() in its own panel while it runs, then hides it`, async () => {
+    const page = await open(`ds=${ds}&lang=python&style=oop&code=on`);
+    await page.click(`[data-op="${take}"]`);
+    const seen = [];
+    while (await page.locator('#next').isEnabled()) {
+      const inCall = await page.locator('#callBox').isVisible();
+      seen.push(inCall);
+      assert.equal(await page.locator('.ln.active').count(), 1, 'exactly one active line');
+      if (inCall) {
+        assert.match(await page.locator('#callTitle').innerText(), new RegExp(`${pyName}\\(\\) called from line 2`, 'i'));
+        assert.equal(await page.locator('#code .ln.calling').count(), 1, 'caller line marked as waiting');
+        assert.match(await page.locator('#code .ln.calling').innerText(), new RegExp(`self\\.${pyName}\\(\\)`));
+        assert.match(await page.locator('#callCode').innerText(), new RegExp(`def ${pyName}\\(self\\)`));
+        assert.equal(await page.locator('#callCode .ln.active').count(), 1);
+      } else {
+        assert.equal(await page.locator('#code .ln.calling').count(), 0);
+      }
+      await page.click('#next');
+    }
+    assert.ok(seen.some(Boolean), 'the call panel appeared');
+    assert.equal(await page.locator('#callBox').isVisible(), false, 'hidden when finished');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  });
+}
+
+/* ---------- light / dark switch ---------- */
+test('dark mode is a switch that sets the theme and is remembered', async () => {
+  const page = await open();
+  const sw = page.locator('#theme');
+  assert.equal(await sw.getAttribute('role'), 'switch');
+  const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  await sw.setChecked(before !== 'dark');
+  assert.notEqual(await page.evaluate(() => document.documentElement.dataset.theme), before);
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await sw.isChecked(), before !== 'dark', 'switch matches the remembered theme');
+  await page.ctx.close();
+});
+
+test('all operation buttons look the same (no single operation is highlighted)', async () => {
+  for (const ds of ['stack', 'queue']) {
+    const page = await open(`ds=${ds}`);
+    const styles = await page.locator('[data-op]').evaluateAll((bs) =>
+      bs.map((b) => { const c = getComputedStyle(b); return [c.backgroundColor, c.color, c.fontWeight].join('|'); }));
+    assert.ok(styles.length >= 5);
+    assert.equal(new Set(styles).size, 1, `${ds}: ${styles.join(' / ')}`);
+    await page.ctx.close();
+  }
+});

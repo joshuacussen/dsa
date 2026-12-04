@@ -1,6 +1,6 @@
 /* Turns an operation's listing into code for the chosen language and style.
 
-   Listings are written once per convention using tokens ({top}, {items}, {size}).
+   Listings are written once per convention using tokens such as {top}, {items}, {size}.
    Here those tokens are expanded, the function header is added, and the result is
    coloured. Python OOP gets "self." in front of attributes; everything else uses
    plain names. */
@@ -8,7 +8,7 @@
 const KW = {
   py: ['def', 'if', 'else', 'return', 'raise', 'None', 'class', 'global'],
   ocr: ['procedure', 'endprocedure', 'function', 'endfunction', 'if', 'then', 'else', 'endif',
-        'return', 'throw', 'null', 'public', 'private', 'class', 'endclass', 'global', 'array', 'new']
+        'return', 'throw', 'null', 'public', 'private', 'class', 'endclass', 'global', 'array', 'new', 'MOD']
 };
 
 export function highlight(text, lang) {
@@ -21,14 +21,11 @@ export function highlight(text, lang) {
           `<span class="t-num">${n}</span>`);
 }
 
-function tokens(lang, style) {
-  const p = lang === 'py' && style === 'oop' ? 'self.' : '';
-  return { top: p + 'top', items: p + 'items', size: p + 'size' };
-}
-
+/* Any {name} in a listing is an attribute of the structure (top, items, size, front, rear,
+   length ...). Python OOP writes it as self.name; everything else uses the plain name. */
 export function expand(text, lang, style) {
-  const t = tokens(lang, style);
-  return text.replace(/\{(top|items|size)\}/g, (m, k) => t[k]);
+  const p = lang === 'py' && style === 'oop' ? 'self.' : '';
+  return text.replace(/\{(\w+)\}/g, (m, k) => p + k);
 }
 
 /** Full listing for one operation: header, optional extras, body, footer. */
@@ -38,7 +35,7 @@ export function listing(op, lang, style) {
   if (lang === 'py') {
     const ps = style === 'oop' ? ['self', ...params] : params;
     out.push({ id: 'def', ind: 0, text: `def ${op.name.py}(${ps.join(', ')}):` });
-    if (style === 'proc' && op.assignsTop) out.push({ id: 'global', ind: 1, text: 'global top' });
+    if (style === 'proc' && op.assigns && op.assigns.length) out.push({ id: 'global', ind: 1, text: 'global ' + op.assigns.join(', ') });
   } else {
     const vis = style === 'oop' ? 'public ' : '';
     out.push({ id: 'def', ind: 0, text: `${vis}${op.kind} ${op.name.ocr}(${params.join(', ')})` });
@@ -63,8 +60,9 @@ export function renderListing(container, lines, lang) {
   });
 }
 
-export function setActive(container, id) {
-  container.querySelectorAll('.ln').forEach((el) => el.classList.toggle('active', !!id && el.dataset.id === id));
+/** Marks the line with this id. `cls` is 'active' (about to run) or 'calling' (waiting for a call to return). */
+export function setActive(container, id, cls = 'active') {
+  container.querySelectorAll('.ln').forEach((el) => el.classList.toggle(cls, !!id && el.dataset.id === id));
 }
 
 export function formatValue(v, lang) {

@@ -1,10 +1,19 @@
 /* Draws the stack as a column of array slots. It knows nothing about how operations work:
    the convention supplies slot(S, i) -> { kind, text }, where kind is one of
-   'live', 'pending', 'ghost' or 'empty'. */
+   'live', 'pending', 'ghost' or 'empty'.
+
+   A view builds its own markup inside the stage element and offers build(size) and
+   render(S, convention, hl). */
 
 export class StackView {
-  constructor(els) {
-    this.els = els;     // { stack, floor, ceiling, legend }
+  constructor(stage) {
+    stage.innerHTML = '<div class="ceiling"></div><div class="stack"></div><div class="floor"></div><p class="legend"></p>';
+    this.els = {
+      ceiling: stage.querySelector('.ceiling'),
+      stack: stage.querySelector('.stack'),
+      floor: stage.querySelector('.floor'),
+      legend: stage.querySelector('.legend')
+    };
     this.slots = [];
     this.prevLive = [];
   }
