@@ -54,18 +54,20 @@ label.small { font-size: .85rem; color: var(--muted); display: inline-flex; alig
 input[type="range"] { width: 90px; accent-color: var(--accent); }
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; }
 
-/* Switch (a checkbox drawn as a toggle) */
-.switch { cursor: pointer; }
-.switch input[type="checkbox"] {
-  appearance: none; -webkit-appearance: none; width: 38px; height: 22px; margin: 0; border-radius: 999px;
-  background: var(--border); position: relative; cursor: pointer; transition: background .2s; flex: none;
+/* Pill toggle (a checkbox drawn as a pill with a sun or moon on the thumb) */
+.pill { position: relative; display: inline-flex; cursor: pointer; }
+.pill input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.pill .track { width: 56px; height: 30px; border-radius: 999px; background: var(--border); position: relative; transition: background .2s; }
+.pill .thumb {
+  position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 1; color: #b4561b; transition: transform .2s;
 }
-.switch input[type="checkbox"]::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .2s;
-}
-.switch input[type="checkbox"]:checked { background: var(--accent); }
-.switch input[type="checkbox"]:checked::after { transform: translateX(16px); }
+.pill .thumb::before { content: "\2600\FE0E"; }
+.pill input:checked + .track { background: var(--accent); }
+.pill input:checked + .track .thumb { transform: translateX(26px); color: #2b3a67; }
+.pill input:checked + .track .thumb::before { content: "\263E\FE0E"; }
+.pill input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Stack visual */
 .stage { background: var(--code-bg); border: 1px solid var(--border); border-radius: 12px; padding: 18px 12px 14px; margin: 6px 0 12px; }
