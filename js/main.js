@@ -30,7 +30,7 @@ let S = null;               // the structure's state
 let L = {};                 // local variables of the running operation
 let viewOp = 'push';        // which listing the code panel shows
 let curLine = null, curMsg = '', curErr = false, curHl = null;
-let curFrame = null, curFrom = null;   // set while one operation is running another (pop calling isEmpty)
+let curFrame = null, curFrom = null, curArgs = [];   // set while one operation is running another (pop calling isEmpty)
 let curLines = [];                     // the listing shown in the main code panel
 let hasResult = false, resultVal = null;
 
@@ -108,7 +108,15 @@ function watchBlocks(showCode) {
       rows: [...params, ...(def.locals || [])].map((n) =>
         (n in L ? row('l.' + n, localName(n), formatValue(L[n], lang())) : { name: localName(n), unset: true }))
     });
-    if (inCall) blocks.push({ title: `${struct.opMeta[curFrame].name[lang()]}()`, active: true, rows: [] });
+    if (inCall) {
+      const cm = struct.opMeta[curFrame];
+      const names = lang() === 'ocr' ? (cm.ocrParams || cm.params || []) : (cm.params || []);
+      blocks.push({
+        title: `${cm.name[lang()]}(${names.join(', ')})`,
+        active: true,
+        rows: names.map((n, i) => ({ name: n, value: formatValue(curArgs[i], lang()) }))
+      });
+    }
   }
   if (hasResult) blocks.push({ title: 'Returned', kind: 'returned', rows: [{ name: 'value', value: formatValue(resultVal, lang()) }] });
   return blocks;
@@ -122,7 +130,7 @@ function stackFrames() {
     const name = (k) => struct.opMeta[k].name[lang()];
     if (curFrame !== null) {
       const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
-      frames.push({ title: `${name(curFrame)}()`, from: `called from line ${fromNo}`, active: true });
+      frames.push({ title: `${name(curFrame)}(${curArgs.map((a) => formatValue(a, lang())).join(', ')})`, from: `called from line ${fromNo}`, active: true });
     }
     const arg = entry.arg !== undefined ? formatValue(entry.arg, lang()) : '';
     frames.push({ title: `${name(entry.key)}(${arg})`, from: 'called from the main program', active: curFrame === null });
@@ -150,7 +158,7 @@ function render() {
   if (!inCall) $('#callCode').innerHTML = '';
   if (inCall) {
     const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
-    $('#callTitle').textContent = `${struct.opMeta[curFrame].name[lang()]}() called from line ${fromNo}`;
+    $('#callTitle').textContent = `${struct.opMeta[curFrame].name[lang()]}(${curArgs.map((a) => formatValue(a, lang())).join(', ')}) called from line ${fromNo}`;
     renderListing($('#callCode'), listing(conv().ops[curFrame], lang(), style()), lang());
     setActive($('#callCode'), curLine);
   }
@@ -304,6 +312,7 @@ runner.onStep = (st) => {
   curLine = st.line;
   curFrame = st.frame || null;
   curFrom = st.from || null;
+  curArgs = st.args || [];
   curMsg = st.msg;
   curHl = st.hl === undefined ? null : st.hl;
   curErr = !!st.error;

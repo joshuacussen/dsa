@@ -52,9 +52,10 @@ export class LinkedStackView {
       const add = (el) => { grp.appendChild(el); return el; };
       add(g.rect(x, y, DATA_W, H, 'cell data'));
       add(g.rect(x + DATA_W, y, NODE_W - DATA_W, H, 'cell next'));
-      add(g.text(x + DATA_W / 2, y + H / 2, n.data, 'val'));
+      if (n.data !== undefined) add(g.text(x + DATA_W / 2, y + H / 2, n.data, 'val'));
       const nx = x + DATA_W + (NODE_W - DATA_W) / 2;
-      if (n.next === null) add(g.line(x + DATA_W + 6, y + H - 6, x + NODE_W - 6, y + 6, 'nullmark'));
+      if (n.next === undefined) { /* the constructor has not set it yet */ }
+      else if (n.next === null) add(g.line(x + DATA_W + 6, y + H - 6, x + NODE_W - 6, y + 6, 'nullmark'));
       else {
         add(g.rect(nx - 4, y + H / 2 - 4, 8, 8, 'dot'));
         const t = pos.get(n.next);

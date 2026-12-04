@@ -9,12 +9,14 @@ import { RAISE } from './stack-shared.js';
 import { call } from './call.js';
 import { LinkedStackView } from '../linked-stack-view.js';
 
-const OP_ORDER = ['push', 'pop', 'peek', 'isEmpty'];
+const OP_ORDER = ['push', 'pop', 'peek', 'isEmpty'];   // nodeInit is only ever called by push, so it has no button
 const OP_META = {
   push:    { label: 'Push',      name: { py: 'push',     ocr: 'push' },    kind: 'procedure', params: ['value'], locals: ['new_node'], assigns: ['head'] },
   pop:     { label: 'Pop',       name: { py: 'pop',      ocr: 'pop' },     kind: 'function',  params: [],        locals: ['value'],    assigns: ['head'] },
   peek:    { label: 'Peek',      name: { py: 'peek',     ocr: 'peek' },    kind: 'function',  params: [],        assigns: [] },
-  isEmpty: { label: 'Is empty?', name: { py: 'is_empty', ocr: 'isEmpty' }, kind: 'function',  params: [],        assigns: [] }
+  isEmpty: { label: 'Is empty?', name: { py: 'is_empty', ocr: 'isEmpty' }, kind: 'function',  params: [],        assigns: [] },
+  // the Node constructor, called by push: __init__ in Python, new in ERL (whose parameter is pData)
+  nodeInit: { label: 'Node', name: { py: '__init__', ocr: 'new' }, kind: 'procedure', ctor: true, params: ['data'], ocrParams: ['pData'], assigns: [] }
 };
 
 const lines = {
@@ -39,6 +41,10 @@ const lines = {
   ],
   isEmpty: [
     { id: 'ret',   ind: 1, py: 'return {head} == None', ocr: 'return head == null' }
+  ],
+  nodeInit: [
+    { id: 'data',  ind: 1, py: 'self.data = data',  ocr: 'data = pData' },
+    { id: 'next',  ind: 1, py: 'self.next = None',  ocr: 'next = null' }
   ]
 };
 
@@ -53,14 +59,26 @@ function prune(S) {
   S.fresh = null;
 }
 
+/** The Node constructor. The empty node exists as soon as it is called; __init__ then fills it in. Returns the node's id. */
+function* nodeInit(S, L, v) {
+  yield { line: 'def', msg: `Node(${v}) makes a new, empty node and runs its constructor, passing in ${v}.` };
+  const id = S.nextId++;
+  S.nodes[id] = { id };
+  S.fresh = id;
+  yield { line: 'data', msg: `Store ${v} in the node's data.`, hl: id };
+  S.nodes[id].data = v;
+  yield { line: 'next', msg: 'Set the node\'s next link to empty, because it does not link to another node yet.', hl: id };
+  S.nodes[id].next = null;
+  return { msg: '', ret: id };
+}
+
 function* push(S, L, v) {
   prune(S);
   yield { line: 'def', msg: `Call push(${v}). We want to put ${v} on top of the stack.` };
-  yield { line: 'new', msg: `Create a new node holding ${v}. Its next link is empty for now.` };
-  const id = S.nextId++;
-  S.nodes[id] = { id, data: v, next: null };
-  S.fresh = id;
+  yield { line: 'new', msg: `Create a new node holding ${v}, by calling the Node constructor.` };
+  const id = yield* call('new', 'nodeInit', nodeInit(S, L, v), [v]);
   L.new_node = ref(S, id);
+  yield { line: 'new', msg: `The constructor has finished, so new_node now refers to the new node holding ${v}.`, hl: id };
   yield { line: 'link', msg: S.head === null
     ? 'The stack is empty, so head is empty. Copy that into the new node\'s next link.'
     : `Point the new node's next link at the node head points to, the node holding ${S.nodes[S.head].data}.`, hl: id };
@@ -157,7 +175,8 @@ const convention = {
     push:    { ...OP_META.push,    lines: lines.push,    gen: push },
     pop:     { ...OP_META.pop,     lines: lines.pop,     gen: pop },
     peek:    { ...OP_META.peek,    lines: lines.peek,    gen: peek },
-    isEmpty: { ...OP_META.isEmpty, lines: lines.isEmpty, gen: isEmpty }
+    isEmpty: { ...OP_META.isEmpty, lines: lines.isEmpty, gen: isEmpty },
+    nodeInit: { ...OP_META.nodeInit, lines: lines.nodeInit, gen: nodeInit }
   }
 };
 

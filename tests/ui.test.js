@@ -958,13 +958,17 @@ test('linked stack: stepping a push shows the new node, the link, then head movi
   await page.fill('#val', 'b');
   await op(page, 'push');
   const seen = [];
+  const stackNow = () => page.locator('#stack .sframe .sname').allTextContents();
   while (await page.locator('#next').isEnabled()) {
-    seen.push({ line: (await page.locator('.ln.active').first().innerText()).replace(/^\d+\s*/, '').trim(), nodes: await page.locator('#stage .node').count(), headRows: await page.locator('#watch .wblock').first().locator('.wval').innerText() });
+    const inCall = await page.locator('#callBox').isVisible();
+    const lineEl = inCall ? '#callCode .ln.active' : '#code .ln.active';
+    seen.push({ line: (await page.locator(lineEl).first().innerText()).replace(/^\d+\s*/, '').trim(), nodes: await page.locator('#stage .node').count(), stack: await stackNow() });
     await page.click('#next');
   }
-  assert.deepEqual(seen.map((s) => s.line), ['def push(self, value):', 'new_node = Node(value)', 'new_node.next = self.head', 'self.head = new_node']);
-  assert.deepEqual(seen.map((s) => s.nodes), [1, 1, 2, 2]);
-  assert.deepEqual(seen.map((s) => s.headRows), ['Node(a)', 'Node(a)', 'Node(a)', 'Node(a)']);
+  assert.deepEqual(seen.map((s) => s.line), ['def push(self, value):', 'new_node = Node(value)', 'def __init__(self, data):', 'self.data = data', 'self.next = None', 'new_node = Node(value)', 'new_node.next = self.head', 'self.head = new_node']);
+  assert.deepEqual(seen.map((s) => s.nodes), [1, 1, 1, 2, 2, 2, 2, 2]);
+  assert.deepEqual(seen[3].stack, ['__init__(b)', 'push(b)', 'Main program'], 'the constructor is a frame on the call stack');
+  assert.deepEqual(seen[5].stack, ['push(b)', 'Main program'], 'and is gone when it returns');
   assert.equal(await page.locator('#watch .wblock').first().locator('.wval').innerText(), 'Node(b)');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
@@ -976,6 +980,9 @@ test('linked stack: the watch window shows head and new_node in the language and
   await page.click('#next'); await page.click('#next');
   assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wname').allTextContents(), ['head']);
   assert.deepEqual(await page.locator('#watch .wblock').nth(1).locator('.wname').allTextContents(), ['value', 'newNode']);
+  // two steps in, the Node constructor is running
+  assert.deepEqual(await page.locator('#watch .wblock').nth(2).locator('.wname').allTextContents(), ['pData']);
+  assert.match(await page.locator('#watch .wblock').nth(2).locator('.wval').innerText(), /^\d+$/, 'the constructor parameter has the pushed value');
   assert.equal(await page.locator('#watch .wblock').first().locator('.wval').innerText(), 'null', 'an empty head reads null in ERL');
   await page.ctx.close();
 });
@@ -986,8 +993,8 @@ test('linked stack: ?impl=linked picks the stack, and steps back work', async ()
   await finishOp(page, 'push', '5');
   await page.click('#back');
   assert.equal(await page.locator('#stage .node').count(), 1, 'the new node is there before head moves');
-  await page.click('#back'); await page.click('#back');
-  assert.equal(await page.locator('#stage .node').count(), 0);
+  for (let i = 0; i < 5; i++) await page.click('#back');          // back through link, the constructor's steps...
+  assert.equal(await page.locator('#stage .node').count(), 0, 'before the constructor runs there is no node');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });

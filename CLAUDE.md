@@ -113,7 +113,7 @@ projected in lessons and on students' laptops/Chromebooks.
 
 ## Linked stack notes
 
-`structures/linked-stack.js`: no max size, so `bounded: false`, `noSize: true`, no `isFull`, and `pointerKey: null` (main.js hides the pointer and size controls for these). State is `{ head, nextId, nodes: {id: {id, data, next}}, fresh }`; `hl` passed to the view is a node id. A node not reachable from `head` is drawn on a second row: dashed while being built in a push, faded after a pop until the next push/pop (`prune`). Node references show in the watch window as `Node(7)`; empty is `None` / `null` (ERL uses lowercase `null`). Generic logic tests use `arrayImplementations()`; the linked stack has its own tests.
+`structures/linked-stack.js`: no max size, so `bounded: false`, `noSize: true`, no `isFull`, and `pointerKey: null` (main.js hides the pointer and size controls for these). State is `{ head, nextId, nodes: {id: {id, data, next}}, fresh }`; `hl` passed to the view is a node id. A node not reachable from `head` is drawn on a second row: dashed while being built in a push, faded after a pop until the next push/pop (`prune`). Node references show in the watch window as `Node(7)`; empty is `None` / `null` (ERL uses lowercase `null`). Push calls the **Node constructor** as a call frame (`nodeInit` in the ops, no button; `ctor: true` makes the header `def __init__(self, data)` / `public procedure new(pData)` in every style; `ocrParams` gives ERL's `pData`). `call()` takes an `args` array that the call stack and watch window show (`__init__(4)`). Any new structure that creates objects should do the same. Generic logic tests use `arrayImplementations()`; the linked stack has its own tests.
 
 ## Testing
 

@@ -360,8 +360,16 @@ test('linked stack matches a reference model over random operations (no maximum 
 test('linked stack: push links the new node to the old head before moving head; pop leaves the old node unlinked', () => {
   const S = lconv.init(6);
   run(lconv.ops.push, S, 'a');
-  const steps = run(lconv.ops.push, S, 'b').steps.map((s) => s.line);
+  const all = run(lconv.ops.push, S, 'b').steps;
+  const steps = all.filter((s) => !s.frame).map((s) => s.line).filter((l, i, a) => l !== a[i - 1]);
   assert.deepEqual(steps, ['def', 'new', 'link', 'sethead']);
+  const ctor = all.filter((s) => s.frame);
+  assert.deepEqual(ctor.map((s) => s.line), ['def', 'data', 'next'], 'the Node constructor runs as a call frame');
+  assert.ok(ctor.every((s) => s.frame === 'nodeInit' && s.from === 'new' && s.args.length === 1 && s.args[0] === 'b'));
+  const lines = (lang, style) => listing(lconv.ops.nodeInit, lang, style).map((l) => l.text);
+  assert.deepEqual(lines('py', 'proc'), ['def __init__(self, data):', 'self.data = data', 'self.next = None']);
+  assert.deepEqual(lines('ocr', 'oop'), ['public procedure new(pData)', 'data = pData', 'next = null', 'endprocedure']);
+  assert.deepEqual(lines('ocr', 'proc')[0], 'public procedure new(pData)');
   run(lconv.ops.pop, S);
   assert.deepEqual(chainOf(S), ['a']);
   assert.equal(Object.keys(S.nodes).length, 2, 'the popped node is kept (drawn faded) until the next operation');

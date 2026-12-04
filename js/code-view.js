@@ -33,12 +33,12 @@ export function listing(op, lang, style) {
   const out = [];
   const params = op.params || [];
   if (lang === 'py') {
-    const ps = style === 'oop' ? ['self', ...params] : params;
+    const ps = style === 'oop' || op.ctor ? ['self', ...params] : params;
     out.push({ id: 'def', ind: 0, text: `def ${op.name.py}(${ps.join(', ')}):` });
-    if (style === 'proc' && op.assigns && op.assigns.length) out.push({ id: 'global', ind: 1, text: 'global ' + op.assigns.join(', ') });
+    if (style === 'proc' && !op.ctor && op.assigns && op.assigns.length) out.push({ id: 'global', ind: 1, text: 'global ' + op.assigns.join(', ') });
   } else {
-    const vis = style === 'oop' ? 'public ' : '';
-    out.push({ id: 'def', ind: 0, text: `${vis}${op.kind} ${op.name.ocr}(${params.join(', ')})` });
+    const vis = style === 'oop' || op.ctor ? 'public ' : '';
+    out.push({ id: 'def', ind: 0, text: `${vis}${op.kind} ${op.name.ocr}(${(op.ocrParams || params).join(', ')})` });
   }
   for (const l of op.lines) {
     const t = l[lang];
