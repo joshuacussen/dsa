@@ -574,7 +574,7 @@ test('watch window: attributes, the running function with its locals, a call fra
   assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wname').allTextContents(),
     ['self.front', 'self.rear', 'self.length', 'self.max_size']);
   await finishOp(page, 'enqueue', '7');
-  assert.deepEqual(await titles(page), ['Attributes', 'enqueue(value)', 'Returned'].slice(0, 2), 'no return value from enqueue');
+  assert.deepEqual(await titles(page), ['Attributes', 'enqueue(value)', 'Main program'], 'no return value from enqueue');
   assert.equal(await wrow(page, 1, 'value').locator('.wval').innerText(), '7', 'parameter value');
 
   await op(page, 'dequeue');
@@ -592,7 +592,7 @@ test('watch window: attributes, the running function with its locals, a call fra
       continue;
     }
     if (blocks.length === 3) {
-      assert.deepEqual(blocks, ['Attributes', 'is_empty()', 'dequeue()'], 'call stack: newest frame on top');
+      assert.deepEqual(blocks, ['Attributes', 'is_empty()', 'dequeue()', 'Main program'], 'call stack: newest frame on top');
       assert.ok(await page.locator('#watch .wblock').nth(1).evaluate((e) => e.classList.contains('active')), 'callee frame is active');
       assert.ok(!(await page.locator('#watch .wblock').nth(2).evaluate((e) => e.classList.contains('active'))), 'caller frame is not');
       assert.equal(await page.locator('#watch .wstack .wstack-title').textContent(), 'Call stack');
@@ -603,7 +603,7 @@ test('watch window: attributes, the running function with its locals, a call fra
   }
   assert.deepEqual(seen, { unsetBefore: true, assigned: true, frame: true, calling: false }.constructor === Object ? { ...seen } : seen);
   assert.ok(seen.unsetBefore && seen.assigned && seen.frame);
-  assert.deepEqual(await titles(page), ['Attributes', 'dequeue()', 'Returned']);
+  assert.deepEqual(await titles(page), ['Attributes', 'dequeue()', 'Main program', 'Returned']);
   assert.equal(await page.locator('#watch .wblock.returned .wval').innerText(), '7');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();

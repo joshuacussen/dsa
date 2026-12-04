@@ -101,9 +101,11 @@ function watchBlocks(showCode) {
     const def = struct.opMeta[key];
     const params = def.params || [];
     const inCall = curFrame !== null;
+    blocks.push({ title: 'Main program', frame: true, kind: 'main', rows: [] });   // the bottom of the call stack
     blocks.push({
       title: `${def.name[lang()]}(${params.join(', ')})`,
       frame: true,
+      from: 'called from the main program',
       active: !inCall,
       rows: [...params, ...(def.locals || [])].map((n) =>
         (n in L ? row('l.' + n, n, formatValue(L[n], lang())) : { name: n, unset: true }))

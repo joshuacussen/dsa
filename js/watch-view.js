@@ -25,7 +25,7 @@ function blockEl(b) {
   box.setAttribute('aria-label', b.title);
   box.appendChild(el('h3', '', b.title));
   if (b.from) box.appendChild(el('p', 'wfrom', b.from));
-  if (!b.rows.length) box.appendChild(el('p', 'wnone', 'no local variables'));
+  if (!b.rows.length) box.appendChild(el('p', 'wnone', b.kind === 'main' ? 'waiting for the call to finish' : 'no local variables'));
   for (const r of b.rows) {
     const row = el('div', 'wrow' + (r.changed ? ' changed' : ''));
     if (r.changed) row.title = 'Changed by the last line that ran';
