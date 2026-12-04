@@ -32,6 +32,7 @@ export class SvgStage {
     host.appendChild(this.svg);
     this.extent = null;
     this.view = null;        // the viewBox now showing: { x, y, w, h }
+    this.settled = null;     // the viewBox the last fit() asked for (where a tween is heading, or has reached)
     this.raf = null;
   }
 
@@ -65,6 +66,10 @@ export class SvgStage {
   setView(b) {
     this.view = b;
     this.svg.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`);
+    // The element's size follows the viewBox, so a tween scales the drawing smoothly
+    // instead of the element jumping to its final shape while the contents are still moving.
+    this.svg.style.maxWidth = `${Math.round(b.w * this.maxScale)}px`;
+    this.svg.style.aspectRatio = `${b.w} / ${b.h}`;
   }
 
   grow(x1, y1, x2, y2) {
@@ -109,16 +114,16 @@ export class SvgStage {
   }
 
   /** Make the viewBox match what was drawn, and cap how large it may be drawn. */
-  fit({ minWidth = 0, minHeight = 0, defer = false } = {}) {
+  fit({ minWidth = 0, minHeight = 0, defer = false, align = 'center' } = {}) {
     const e = this.extent || { x1: 0, y1: 0, x2: 0, y2: 0 };
     const p = this.padding;
     const w = Math.max(minWidth, e.x2 - e.x1 + 2 * p);
     const h = Math.max(minHeight, e.y2 - e.y1 + 2 * p);
-    const x = e.x1 - p - (w - (e.x2 - e.x1 + 2 * p)) / 2;
+    // 'start' keeps the left edge still as the drawing grows (nothing slides sideways); 'center' centres it
+    const x = e.x1 - p - (align === 'center' ? (w - (e.x2 - e.x1 + 2 * p)) / 2 : 0);
     const box = { x, y: e.y1 - p, w, h };
+    this.settled = box;
     if (!defer) this.setView(box);
-    this.svg.style.maxWidth = `${Math.round(w * this.maxScale)}px`;
-    this.svg.style.aspectRatio = `${w} / ${h}`;
     return box;
   }
 }

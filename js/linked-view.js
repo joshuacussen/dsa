@@ -96,15 +96,15 @@ export class LinkedView {
       nodes.set(id, { el: grp, x, y });
     }
 
-    const box = g.fit({ minWidth: 560, minHeight: ROW + H + 36, defer: true });
+    const from = g.settled;      // where the view was heading last time (not a half-finished tween)
+    const box = g.fit({ minWidth: 560, minHeight: ROW + H + 36, defer: true, align: 'start' });
     const prev = this.prev;
     this.prev = { nodes: new Map([...nodes].map(([id, n]) => [id, { x: n.x, y: n.y }])), arrows: new Map([...arrows].map(([k, a]) => [k, { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 }])) };
     this.note.textContent = S.head === null ? (this.tail ? 'head and tail are empty (no nodes)' : 'head is empty (no nodes)') : '';
 
-    if (!opts.animate || !prev || !g.view) { g.setView(box); return; }
+    if (!opts.animate || !prev || !from) { g.setView(box); return; }
 
     // Animate: a node or arrow that was there glides from its old place; a new one fades in.
-    const from = g.view;
     const lerp = (a, b, t) => a + (b - a) * t;
     const moves = [];
     for (const [id, n] of nodes) {

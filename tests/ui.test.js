@@ -1122,3 +1122,31 @@ test('linked queue: enqueue steps show the new node waiting, then joining, and t
   assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wval').allTextContents(), ['Node(a)', 'Node(b)']);
   await page.ctx.close();
 });
+
+test('animation: when the list outgrows the stage the drawing rescales smoothly, with no jump in size', async () => {
+  const page = await open('ds=stack&impl=linked&code=on');
+  for (const v of ['1', '2', '3', '4']) await finishOp(page, 'push', v);
+  await page.waitForTimeout(600);
+  await page.fill('#val', '5');
+  await op(page, 'push');
+  while ((await page.locator('.ln.active').first().innerText()).indexOf('self.head = new_node') < 0) await page.click('#next');
+  await page.evaluate(() => {
+    window.sizes = [];
+    const svg = document.querySelector('#stage svg');
+    const t0 = performance.now();
+    const tick = () => {
+      window.sizes.push(svg.querySelector('rect.data').getBoundingClientRect().width);
+      if (performance.now() - t0 < 700) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await page.click('#next');
+  await page.waitForTimeout(900);
+  const sizes = await page.evaluate(() => window.sizes);
+  assert.ok(sizes.length > 10);
+  const jumps = sizes.slice(1).map((s, i) => Math.abs(s - sizes[i]));
+  assert.ok(Math.max(...jumps) < 6, `node size changes smoothly (largest step ${Math.max(...jumps).toFixed(1)}px)`);
+  assert.ok(sizes[sizes.length - 1] < sizes[0], 'and the drawing ends up smaller, to fit the longer list');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
