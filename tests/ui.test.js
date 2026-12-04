@@ -857,3 +857,47 @@ test('code: at the default size every listing fits without sideways scrolling, a
     await page.ctx.close();
   }
 });
+
+/* ---------- the call stack card ---------- */
+const frames = (page) => page.locator('#stack .sframe .sname').allTextContents();
+
+test('call stack card: main program, the running operation with its argument, and a callee with its call line', async () => {
+  const page = await open('impl=circular&code=on');
+  assert.deepEqual(await frames(page), ['Main program']);
+  await page.fill('#val', '7');
+  await op(page, 'enqueue');
+  assert.deepEqual(await frames(page), ['enqueue(7)', 'Main program']);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'next', 'focus is on Step forward after starting an operation');
+  let sawCallee = false;
+  while (await page.locator('#next').isEnabled()) {
+    const f = await frames(page);
+    if (f.length === 3) {
+      assert.deepEqual(f, ['is_full()', 'enqueue(7)', 'Main program']);
+      assert.match(await page.locator('#stack .sframe').first().locator('.sfrom').innerText(), /^called from line \d+$/);
+      sawCallee = true;
+    }
+    await page.click('#next');
+  }
+  assert.ok(sawCallee);
+  assert.deepEqual(await frames(page), ['Main program'], 'the stack unwinds when the operation finishes');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('call stack card: Space steps on straight after clicking an operation, and a toggle hides the card', async () => {
+  const page = await open('impl=circular&code=on');
+  await op(page, 'dequeue');
+  const before = await page.locator('.ln.active').first().innerText();
+  await page.keyboard.press('Space');
+  assert.notEqual(await page.locator('.ln.active').first().innerText(), before);
+  assert.equal(await page.locator('#stackCard').isVisible(), true);
+  await page.uncheck('#showStack');
+  assert.equal(await page.locator('#stackCard').isVisible(), false);
+  await page.reload();
+  assert.equal(await page.locator('#stackCard').isVisible(), false, 'remembered');
+  await page.ctx.close();
+  const hidden = await open('code=on&stack=off');
+  assert.equal(await hidden.locator('#stackCard').isVisible(), false);
+  assert.equal(await hidden.locator('#showStackWrap').isVisible(), false, 'the URL locks it');
+  await hidden.ctx.close();
+});

@@ -36,3 +36,20 @@ export function renderWatch(container, blocks) {
     container.appendChild(box);
   }
 }
+
+/* The call stack: one box per running function, newest on top.
+
+     frame = { title, from?, active? }
+
+   `from` says where the frame was called from. The variables of the frames are in the watch window. */
+export function renderStack(container, frames) {
+  container.innerHTML = '';
+  const list = el('ol', 'sframes');
+  for (const f of frames) {
+    const li = el('li', 'sframe' + (f.active ? ' active' : ''));
+    li.appendChild(el('span', 'sname', f.title));
+    if (f.from) li.appendChild(el('span', 'sfrom', f.from));
+    list.appendChild(li);
+  }
+  container.appendChild(list);
+}

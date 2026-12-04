@@ -64,7 +64,7 @@ The watch window (`#watch`, under the visual; Joshua expects a show/hide toggle 
 the variable chips. Blocks: attributes (`self.x` / `x` / camelCase in ERL), the running function's frame
 with parameters and declared `locals` (op metadata, e.g. `locals: ['value']` on pop/dequeue; unassigned
 ones read "not assigned yet"), a callee frame during a call, and Returned. Changes since the previous
-step are highlighted with the old value (`noteChanges`). Frames are the start of the recursion call-frame
+step are highlighted with the old value (`noteChanges`). The **call stack** is its own card (`#stackCard`, header "Call stack" toggle, `?stack=on|off`): `stackFrames()` in `main.js` lists the running frames newest first (callee with "called from line N", then the operation with its argument, then Main program), drawn by `renderStack`. After an operation starts in code mode, focus moves to Step forward so Space/Enter steps with no mouse trip. Frames are the start of the recursion call-frame
 stack planned for trees.
 
 **Step back works by replay** (buttons "Step back" / "Step forward", arrow keys): `main.js` keeps a timeline `tl` of `{ key, arg, S0 }` (the operation, its

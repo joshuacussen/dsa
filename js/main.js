@@ -1,7 +1,7 @@
 import { settings, update, stored, store, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
 import { structures, STRUCTURE_IDS, conventionFor } from './structures/index.js';
 import { Runner } from './engine.js';
-import { renderWatch } from './watch-view.js';
+import { renderWatch, renderStack } from './watch-view.js';
 import { listing, renderListing, setActive, formatValue } from './code-view.js';
 
 const $ = (s) => document.querySelector(s);
@@ -113,6 +113,23 @@ function watchBlocks(showCode) {
   return blocks;
 }
 
+/** The running functions, newest first, ending with the main program. */
+function stackFrames() {
+  const entry = at >= 0 && !intro && runner.running ? tl[at] : null;
+  const frames = [];
+  if (entry) {
+    const name = (k) => struct.opMeta[k].name[lang()];
+    if (curFrame !== null) {
+      const fromNo = curLines.findIndex((l) => l.id === curFrom) + 1;
+      frames.push({ title: `${name(curFrame)}()`, from: `called from line ${fromNo}`, active: true });
+    }
+    const arg = entry.arg !== undefined ? formatValue(entry.arg, lang()) : '';
+    frames.push({ title: `${name(entry.key)}(${arg})`, from: 'called from the main program', active: curFrame === null });
+  }
+  frames.push({ title: 'Main program', active: !entry });
+  return frames;
+}
+
 /* ---------- rendering ---------- */
 function render() {
   const showCode = settings.code.value;
@@ -123,6 +140,7 @@ function render() {
   msg.classList.toggle('err', !intro && curErr);
 
   renderWatch($('#watch'), watchBlocks(showCode));
+  renderStack($('#stack'), stackFrames());
 
   const inCall = showCode && curFrame !== null;
   setActive($('#code'), showCode && !inCall ? curLine : null);
@@ -152,6 +170,9 @@ function render() {
 function applyVisibility() {
   const showCode = settings.code.value;
   $('#side').hidden = !showCode;
+  $('#stackCard').hidden = !settings.stack.value;
+  $('#showStackWrap').hidden = settings.stack.locked || !showCode;
+  $('#showStack').checked = settings.stack.value;
   $('#grid').classList.toggle('no-code', !showCode);
   $('#divider').hidden = !showCode;
   $('#zoomWrap').hidden = settings.zoom.locked;
@@ -220,6 +241,7 @@ function startOp(key) {
   }
   runner.advance();
   runner.schedule();
+  if (runner.mode === 'step') $('#next').focus();   // so Space or Enter steps on, with no mouse trip
 }
 
 function setMode(mode) {
@@ -334,6 +356,11 @@ $('#impl').addEventListener('change', (e) => {
   setStructure(group.id, e.target.value);
 });
 $('#size').addEventListener('change', (e) => { size = Number(e.target.value); resetState(); });
+
+$('#showStack').addEventListener('change', (e) => {
+  update('stack', e.target.checked);
+  applyVisibility();
+});
 
 $('#showCode').addEventListener('change', (e) => {
   update('code', e.target.checked);

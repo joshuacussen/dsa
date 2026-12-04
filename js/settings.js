@@ -10,6 +10,7 @@
    ?code=off                      hide the code completely (no toggle)
    ?code=on                       show the code at first (toggle still available)
    ?codesize=s | m | l | xl       size of the code and watch window text; hides its control
+   ?stack=on | off                show or hide the call stack card (needs the code showing)
    ?zoom=100 | 125 | 150          text and drawing size (for projecting); hides the zoom control
    ?vars=off                      hide the top pointer and the variable chips
 
@@ -74,6 +75,12 @@ if (codeParam === 'off') code = { value: false, locked: true };
 else if (codeParam === 'on') code = { value: true, locked: false, fromUrl: true };
 else code = { value: read('code') === 'on', locked: false };
 
+const stackParam = params.has('stack') ? params.get('stack').toLowerCase().trim() : null;
+let stack;
+if (stackParam === 'off') stack = { value: false, locked: true };
+else if (stackParam === 'on') stack = { value: true, locked: true };
+else stack = { value: read('stack') !== 'off', locked: false };
+
 export const settings = {
   ds: choice('ds', ['stack', 'queue'], 'stack'),
   top: choice('top', ['last-item', 'next-free'], 'last-item'),
@@ -82,6 +89,7 @@ export const settings = {
   style: choice('style', ['oop', 'proc'], 'oop'),
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,
+  stack,
   codesize: choice('codesize', ['s', 'm', 'l', 'xl'], 'm'),
   zoom: choice('zoom', ['100', '125', '150'], '100'),
   vars: (params.get('vars') || '').toLowerCase() !== 'off'
@@ -90,7 +98,7 @@ export const settings = {
 export function update(key, value) {
   const s = settings[key];
   s.value = value;
-  if (!s.locked && !s.fromUrl) write(key, key === 'code' ? (value ? 'on' : 'off') : value);
+  if (!s.locked && !s.fromUrl) write(key, key === 'code' || key === 'stack' ? (value ? 'on' : 'off') : value);
 }
 
 /** Remember a value that is not one of the choices above (such as the divider position). */

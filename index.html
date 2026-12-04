@@ -19,7 +19,7 @@
     "./js/code-view.js": "./js/code-view.js?v=9ac06ec9",
     "./js/engine.js": "./js/engine.js?v=50cc04c4",
     "./js/queue-view.js": "./js/queue-view.js?v=ccacca06",
-    "./js/settings.js": "./js/settings.js?v=281f862c",
+    "./js/settings.js": "./js/settings.js?v=c460e6a0",
     "./js/stack-view.js": "./js/stack-view.js?v=88af6324",
     "./js/structures/call.js": "./js/structures/call.js?v=c17cf76d",
     "./js/structures/index.js": "./js/structures/index.js?v=613aadd0",
@@ -32,11 +32,11 @@
     "./js/structures/stack-next-free.js": "./js/structures/stack-next-free.js?v=6d38c2d1",
     "./js/structures/stack-shared.js": "./js/structures/stack-shared.js?v=07967fcc",
     "./js/structures/stack.js": "./js/structures/stack.js?v=89ede688",
-    "./js/watch-view.js": "./js/watch-view.js?v=6c52b170"
+    "./js/watch-view.js": "./js/watch-view.js?v=22043f37"
   }
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=8154e522">
+<link rel="stylesheet" href="css/style.css?v=ec2a1d74">
 </head>
 <body>
 <div class="app">
@@ -55,6 +55,7 @@
         <select id="zoom" aria-label="Zoom"><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
       </label>
       <label class="small" id="showCodeWrap"><input type="checkbox" id="showCode"> Show code</label>
+      <label class="small" id="showStackWrap"><input type="checkbox" id="showStack"> Call stack</label>
       <label class="pill" title="Dark mode"><input type="checkbox" id="theme" role="switch" aria-label="Dark mode"><span class="track" aria-hidden="true"><span class="thumb"></span></span></label>
     </div>
   </header>
@@ -111,6 +112,11 @@
         <p class="hint">The highlighted line is the one about to run. The left and right arrow keys also step back and forward.</p>
       </section>
 
+      <section class="card" id="stackCard" aria-labelledby="h-stack">
+        <h2 id="h-stack">Call stack</h2>
+        <div id="stack"></div>
+      </section>
+
       <section class="card" id="codeCard" aria-labelledby="h-code">
         <h2 id="h-code">Code</h2>
         <div class="row">
@@ -135,6 +141,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=3a397b7b"></script>
+<script type="module" src="js/main.js?v=20e3ef98"></script>
 </body>
 </html>
