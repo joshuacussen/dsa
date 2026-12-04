@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data structure visualiser</title>
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Data structure visualiser</h1>
+    <nav aria-label="Data structures">
+      <button aria-current="page">Stack</button>
+      <button disabled title="Coming soon">Queue</button>
+      <button disabled title="Coming soon">Tree</button>
+      <button disabled title="Coming soon">Binary tree</button>
+    </nav>
+    <div class="actions">
+      <label class="small" id="showCodeWrap"><input type="checkbox" id="showCode"> Show code</label>
+      <button class="btn" id="theme" type="button">Light / dark</button>
+    </div>
+  </header>
+
+  <div class="grid" id="grid">
+    <section class="card" aria-labelledby="h-stack">
+      <h2 id="h-stack">Array-based stack</h2>
+
+      <div class="row" id="ops">
+        <input id="val" type="text" maxlength="4" placeholder="random" aria-label="Value to push">
+      </div>
+
+      <div class="row" id="steps">
+        <div class="seg" role="group" aria-label="Run mode">
+          <button type="button" data-mode="step" aria-pressed="true">Step</button>
+          <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
+        </div>
+        <button class="btn" id="next" type="button">Next step</button>
+        <button class="btn" id="skip" type="button">Finish</button>
+        <label class="small">Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
+      </div>
+
+      <div class="row">
+        <label class="small" id="pointerWrap">top points to
+          <select id="pointer" aria-label="What top points to">
+            <option value="last-item">the last item</option>
+            <option value="next-free">the next free slot</option>
+          </select>
+        </label>
+        <label class="small">Size <select id="size" aria-label="Stack size"></select></label>
+        <button class="btn" id="reset" type="button">Clear stack</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="ceiling" id="ceiling"></div>
+        <div class="stack" id="stack"></div>
+        <div class="floor" id="floor"></div>
+        <p class="legend" id="legend"></p>
+      </div>
+
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <div class="vars" id="vars" aria-label="Variables"></div>
+    </section>
+
+    <section class="card" id="codeCard" aria-labelledby="h-code">
+      <h2 id="h-code">Code</h2>
+      <div class="row">
+        <div class="seg" id="langSeg" role="group" aria-label="Language">
+          <button type="button" data-lang="py" aria-pressed="true">Python</button>
+          <button type="button" data-lang="ocr" aria-pressed="false">OCR pseudocode</button>
+        </div>
+        <div class="seg" id="styleSeg" role="group" aria-label="Style">
+          <button type="button" data-style="oop" aria-pressed="true">OOP</button>
+          <button type="button" data-style="proc" aria-pressed="false">Procedural</button>
+        </div>
+      </div>
+      <div class="tabs" id="tabs" role="group" aria-label="Operation"></div>
+      <div class="code" id="code"></div>
+      <p class="hint">The highlighted line is the one about to run. Press the right arrow key to step forward.</p>
+    </section>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

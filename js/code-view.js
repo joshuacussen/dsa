@@ -1,0 +1,75 @@
+/* Turns an operation's listing into code for the chosen language and style.
+
+   Listings are written once per convention using tokens ({top}, {items}, {size}).
+   Here those tokens are expanded, the function header is added, and the result is
+   coloured. Python OOP gets "self." in front of attributes; everything else uses
+   plain names. */
+
+const KW = {
+  py: ['def', 'if', 'else', 'return', 'raise', 'None', 'class', 'global'],
+  ocr: ['procedure', 'endprocedure', 'function', 'endfunction', 'if', 'then', 'else', 'endif',
+        'return', 'throw', 'null', 'public', 'private', 'class', 'endclass', 'global', 'array', 'new']
+};
+
+export function highlight(text, lang) {
+  const re = new RegExp('("[^"]*")|\\b(' + KW[lang].join('|') + ')\\b|\\b(Exception)\\b|\\b(\\d+)\\b', 'g');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(re, (m, s, k, f, n) =>
+      s ? `<span class="t-str">${s}</span>` :
+      k ? `<span class="t-kw">${k}</span>` :
+      f ? `<span class="t-fn">${f}</span>` :
+          `<span class="t-num">${n}</span>`);
+}
+
+function tokens(lang, style) {
+  const p = lang === 'py' && style === 'oop' ? 'self.' : '';
+  return { top: p + 'top', items: p + 'items', size: p + 'size' };
+}
+
+export function expand(text, lang, style) {
+  const t = tokens(lang, style);
+  return text.replace(/\{(top|items|size)\}/g, (m, k) => t[k]);
+}
+
+/** Full listing for one operation: header, optional extras, body, footer. */
+export function listing(op, lang, style) {
+  const out = [];
+  const params = op.params || [];
+  if (lang === 'py') {
+    const ps = style === 'oop' ? ['self', ...params] : params;
+    out.push({ id: 'def', ind: 0, text: `def ${op.name.py}(${ps.join(', ')}):` });
+    if (style === 'proc' && op.assignsTop) out.push({ id: 'global', ind: 1, text: 'global top' });
+  } else {
+    const vis = style === 'oop' ? 'public ' : '';
+    out.push({ id: 'def', ind: 0, text: `${vis}${op.kind} ${op.name.ocr}(${params.join(', ')})` });
+  }
+  for (const l of op.lines) {
+    const t = l[lang];
+    if (t == null) continue;
+    out.push({ id: l.id, ind: l.ind, text: expand(t, lang, style) });
+  }
+  if (lang === 'ocr') out.push({ id: 'end', ind: 0, text: 'end' + op.kind });
+  return out;
+}
+
+export function renderListing(container, lines, lang) {
+  container.innerHTML = '';
+  lines.forEach((l, i) => {
+    const d = document.createElement('div');
+    d.className = 'ln';
+    if (l.id) d.dataset.id = l.id;
+    d.innerHTML = `<span class="num">${i + 1}</span><span style="padding-left:${l.ind * 4}ch">${highlight(l.text, lang)}</span>`;
+    container.appendChild(d);
+  });
+}
+
+export function setActive(container, id) {
+  container.querySelectorAll('.ln').forEach((el) => el.classList.toggle('active', !!id && el.dataset.id === id));
+}
+
+export function formatValue(v, lang) {
+  if (v === null) return lang === 'py' ? 'None' : 'null';
+  if (v === true) return lang === 'py' ? 'True' : 'true';
+  if (v === false) return lang === 'py' ? 'False' : 'false';
+  return String(v);
+}
