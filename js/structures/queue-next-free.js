@@ -6,10 +6,11 @@ import {
   OP_META, makeSetup, sharedLines, RAISE, wrap, baseState, slot,
   dequeue, peek, isEmpty, isFull
 } from './queue-shared.js';
+import { call } from './call.js';
 
 const lines = {
   enqueue: [
-    { id: 'if',    ind: 1, py: 'if {length} == {size}:',              ocr: 'if {length} == {size} then' },
+    { id: 'if',    ind: 1, py: 'if {is_full}():', ocr: 'if isFull() then' },
     { id: 'raise', ind: 2, ...RAISE('Queue overflow') },
     { id: 'endif', ind: 1, py: null,                                  ocr: 'endif' },
     { id: 'set',   ind: 1, py: '{items}[{rear}] = value',             ocr: '{items}[{rear}] = value' },
@@ -22,8 +23,9 @@ const lines = {
 function* enqueue(S, L, v) {
   L.value = v;
   yield { line: 'def', msg: `Call enqueue(${v}). We want to add ${v} at the back of the queue.` };
-  const full = S.length === S.size;
-  yield { line: 'if', msg: `Is the queue full? length is ${S.length} and size is ${S.size}, so the answer is ${full ? 'yes' : 'no'}.` };
+  yield { line: 'if', msg: 'First ask whether the queue is full, by calling isFull().' };
+  const full = yield* call('if', 'isFull', isFull(S));
+  yield { line: 'if', msg: `isFull() gave back ${full ? 'true' : 'false'}, so the queue is ${full ? 'full' : 'not full'}.` };
   if (full) {
     yield { line: 'raise', msg: 'The queue is full, so there is no room. An exception is raised and enqueue stops here. Nothing changes.', error: true };
     return { msg: 'Exception: Queue overflow', error: true };

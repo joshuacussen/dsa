@@ -107,7 +107,10 @@ for (const [sid, st] of Object.entries(structures)) {
 test('queue conventions differ only in the order enqueue does its steps', () => {
   const orders = {};
   for (const [cid, conv] of Object.entries(structures.queue.conventions)) {
-    orders[cid] = run(conv.ops.enqueue, conv.init(4), '7').steps.map((s) => s.line);
+    orders[cid] = run(conv.ops.enqueue, conv.init(4), '7').steps
+      .filter((s) => !s.frame)                       // ignore steps inside the isFull() call
+      .map((s) => s.line)
+      .filter((l, i, all) => l !== all[i - 1]);      // the 'if' line is visited before and after the call
   }
   assert.deepEqual(orders['last-item'], ['def', 'if', 'rear', 'set', 'inc']);
   assert.deepEqual(orders['next-free'], ['def', 'if', 'set', 'rear', 'inc']);
@@ -182,6 +185,37 @@ test('the listings for removing and peeking contain a call to is_empty', () => {
       assert.match(text(conv.ops[key], 'py', 'oop'), /if self\.is_empty\(\):/);
       assert.match(text(conv.ops[key], 'py', 'proc'), /if is_empty\(\):/);
       assert.match(text(conv.ops[key], 'ocr', 'oop'), /if isEmpty\(\) then/);
+    }
+  }
+});
+
+test('pushing and enqueuing call isFull() as a step-through frame', () => {
+  for (const st of Object.values(structures)) {
+    for (const conv of Object.values(st.conventions)) {
+      for (const fill of [0, 4]) {                       // not full, then full (size 4)
+        const S = conv.init(4);
+        for (let i = 0; i < fill; i++) run(conv.ops[st.valueOp], S, String(i));
+        const { steps, result } = run(conv.ops[st.valueOp], S, 'v');
+        const framed = steps.filter((s) => s.frame);
+        assert.ok(framed.length >= 2, `${st.valueOp}: callee steps are shown`);
+        assert.ok(framed.every((s) => s.frame === 'isFull' && s.from === 'if'));
+        const first = steps.findIndex((s) => s.frame);
+        assert.equal(steps[first - 1].line, 'if');
+        assert.equal(steps[first + framed.length].line, 'if');
+        assert.equal(Boolean(result.error), fill === 4);
+      }
+    }
+  }
+});
+
+test('the listings for pushing and enqueuing contain a call to is_full', () => {
+  const text = (op, lang, style) => listing(op, lang, style).map((l) => l.text).join('\n');
+  for (const st of Object.values(structures)) {
+    for (const conv of Object.values(st.conventions)) {
+      const op = conv.ops[st.valueOp];
+      assert.match(text(op, 'py', 'oop'), /if self\.is_full\(\):/);
+      assert.match(text(op, 'py', 'proc'), /if is_full\(\):/);
+      assert.match(text(op, 'ocr', 'oop'), /if isFull\(\) then/);
     }
   }
 });
