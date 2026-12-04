@@ -109,6 +109,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 /* Watch window */
 .watch { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .wblock { border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); padding: 6px 8px 8px; min-width: 170px; }
+.wstack { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px dashed var(--border); border-radius: 12px; min-width: 190px; }
+.wstack-title { font: 600 .75rem system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 0 4px; }
+.wfrom { margin: 0 0 4px 4px; font-size: .85rem; color: var(--muted); }
 .wblock.active { border-color: var(--accent); }
 .wblock.returned { border-color: var(--accent); background: var(--accent-soft); }
 .wblock h3 { font: 600 .75rem system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px 4px; }

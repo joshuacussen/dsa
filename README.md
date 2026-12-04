@@ -55,7 +55,7 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 Under the visual, the watch window shows the variables as the code writes them (`self.front`, `front` or
 `maxSize`, depending on language and style): the attributes, a frame for the running function with its
 parameters and locals (a local such as `value` reads "not assigned yet" until the line that sets it has
-run), a second frame while one function calls another, and what was returned. A value that changed in
+run), a vertical call stack (newest frame on top, with the line it was called from) while one function calls another, and what was returned. A value that changed in
 the last step is highlighted with its old value. `?vars=off` hides it.
 
 **Step back** (or the left arrow key) goes back one step, across operations too, and **Step forward** (or the
