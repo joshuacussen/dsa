@@ -1,17 +1,19 @@
-/* Draws a linked stack in an SVG stage: a head pointer, then the nodes it leads to, each with a
-   data cell and a next cell. Nodes that are not reachable from head (a node being built during
+/* Draws a linked list (a linked stack or queue) in an SVG stage: a head pointer, then the nodes it
+   leads to, each with a data cell and a next cell, and, for a queue (opts.tail), a tail pointer
+   above the last node. Nodes that are not reachable from head (a node being built during
    a push, or one just popped) sit on a second row, faded once they have been unlinked.
 
-   It knows the shape of the state (S.head, S.nodes, S.fresh) but nothing about how operations
+   It knows the shape of the state (S.head, S.tail, S.nodes, S.fresh) but nothing about how operations
    work. Same interface as the other views: build(size) and render(S, convention, hl), where
    hl is the id of a node to highlight. */
 
 import { SvgStage } from './svg-stage.js';
 
-const NODE_W = 100, DATA_W = 64, H = 44, GAP = 52, ROW = 96, HEAD_W = 44;
+const NODE_W = 100, DATA_W = 64, H = 44, GAP = 52, ROW = 96, HEAD_W = 44, TAIL_Y = -(H + 46);
 
-export class LinkedStackView {
-  constructor(stage) {
+export class LinkedView {
+  constructor(stage, { tail = false } = {}) {
+    this.tail = tail;
     stage.innerHTML = '<div class="floor"></div>';
     this.note = stage.querySelector('.floor');
     this.stage = new SvgStage(stage);
@@ -34,7 +36,9 @@ export class LinkedStackView {
     const x0 = HEAD_W + GAP;
     const pos = new Map();
     chain.forEach((id, i) => pos.set(id, { x: x0 + i * (NODE_W + GAP), y: 0 }));
-    loose.forEach((id, i) => pos.set(id, { x: x0 + i * (NODE_W + GAP), y: ROW }));
+    // A node not in the list sits on a second row. In a queue a new node waits just past the back,
+    // where it will join; anything else (a node that has left) sits under the front.
+    loose.forEach((id, i) => pos.set(id, { x: x0 + (this.tail && S.fresh === id ? chain.length : i) * (NODE_W + GAP), y: ROW }));
 
     const nodes = new Map();      // id -> { el, x, y }       what to move, and where it ends up
     const arrows = new Map();     // key -> { el, x1, y1, x2, y2 }
@@ -48,6 +52,23 @@ export class LinkedStackView {
       g.rect(HEAD_W / 2 - 4, H / 2 - 4, 8, 8, 'dot');
       const a = { x1: HEAD_W / 2, y1: H / 2, x2: p.x - 2, y2: p.y + H / 2 };
       arrows.set('head', { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
+    }
+
+    // tail pointer (queues): a cell above the last node, or above the first slot when there is none
+    if (this.tail) {
+      const target = S.tail === null ? null : pos.get(S.tail);
+      const tx = (target ? target.x : x0) + (NODE_W - HEAD_W) / 2;
+      const grp = g.group('tailptr');
+      const add = (el) => { grp.appendChild(el); return el; };
+      add(g.text(tx + HEAD_W / 2, TAIL_Y - 18, 'tail', 'lbl'));
+      add(g.rect(tx, TAIL_Y, HEAD_W, H, 'cell ptrcell'));
+      if (!target) add(g.line(tx + 6, TAIL_Y + H - 6, tx + HEAD_W - 6, TAIL_Y + 6, 'nullmark'));
+      else {
+        add(g.rect(tx + HEAD_W / 2 - 4, TAIL_Y + H / 2 - 4, 8, 8, 'dot'));
+        const a = { x1: tx + HEAD_W / 2, y1: TAIL_Y + H / 2, x2: tx + HEAD_W / 2, y2: target.y - 2 };
+        arrows.set('tail', { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
+      }
+      nodes.set('tail', { el: grp, x: tx, y: TAIL_Y });
     }
 
     for (const id of [...chain, ...loose]) {
@@ -66,9 +87,9 @@ export class LinkedStackView {
         add(g.rect(nx - 4, y + H / 2 - 4, 8, 8, 'dot'));
         const t = pos.get(n.next);
         if (t) {
-          const a = t.y === y
-            ? { x1: nx, y1: y + H / 2, x2: t.x - 2, y2: t.y + H / 2 }
-            : { x1: nx, y1: y + H / 2, x2: t.x + NODE_W / 2, y2: t.y + H + 2 };
+          const a = t.y === y ? { x1: nx, y1: y + H / 2, x2: t.x - 2, y2: t.y + H / 2 }
+            : t.y < y ? { x1: nx, y1: y + H / 2, x2: t.x + NODE_W / 2, y2: t.y + H + 2 }     // up to a node in the list
+              : { x1: nx, y1: y + H / 2, x2: t.x + NODE_W / 2, y2: t.y - 2 };                 // down to a node waiting below
           arrows.set('n' + id, { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
         }
       }
@@ -78,7 +99,7 @@ export class LinkedStackView {
     const box = g.fit({ minWidth: 560, minHeight: ROW + H + 36, defer: true });
     const prev = this.prev;
     this.prev = { nodes: new Map([...nodes].map(([id, n]) => [id, { x: n.x, y: n.y }])), arrows: new Map([...arrows].map(([k, a]) => [k, { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2 }])) };
-    this.note.textContent = S.head === null ? 'head is empty (no nodes)' : '';
+    this.note.textContent = S.head === null ? (this.tail ? 'head and tail are empty (no nodes)' : 'head is empty (no nodes)') : '';
 
     if (!opts.animate || !prev || !g.view) { g.setView(box); return; }
 

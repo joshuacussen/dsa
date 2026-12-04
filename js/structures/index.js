@@ -8,10 +8,11 @@ import { stack } from './stack.js';
 import { linkedStack } from './linked-stack.js';
 import { queue } from './queue.js';
 import { linearQueue } from './linear-queue.js';
+import { linkedQueue } from './linked-queue.js';
 
 export const structures = {
   stack: { id: 'stack', nav: 'Stack', defaultImpl: 'array', implementations: { array: stack, linked: linkedStack } },
-  queue: { id: 'queue', nav: 'Queue', defaultImpl: 'linear', implementations: { linear: linearQueue, circular: queue } }
+  queue: { id: 'queue', nav: 'Queue', defaultImpl: 'linear', implementations: { linear: linearQueue, circular: queue, linked: linkedQueue } }
 };
 export const STRUCTURE_IDS = Object.keys(structures);
 

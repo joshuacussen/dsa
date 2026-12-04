@@ -307,7 +307,7 @@ test('implementation selector: stack offers array and linked, queue offers linea
   assert.equal(await page.locator('#h-ds').textContent(), 'Array-based stack', 'array is the default stack');
   await page.click('#nav [data-ds="queue"]');
   assert.equal(await page.locator('#implWrap').isVisible(), true);
-  assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Linear (array)', 'Circular (array)']);
+  assert.deepEqual(await page.locator('#impl option').allInnerTexts(), ['Linear (array)', 'Circular (array)', 'Linked list']);
   assert.equal(await page.locator('#h-ds').textContent(), 'Linear queue', 'linear is the default');
   assert.equal(await page.locator('#optionWrap').isVisible(), true, 'linear has a "when it empties" option');
   await page.selectOption('#impl', 'circular');
@@ -1055,4 +1055,70 @@ test('animation: ?anim= locks it, reduced motion and hidden code switch it off, 
   const array = await open('ds=stack&impl=array&code=on');
   assert.equal(await array.locator('#animWrap').isVisible(), false, 'only structures that animate offer the toggle');
   await array.ctx.close();
+});
+
+
+/* ---------- linked queue ---------- */
+test('linked queue: items join at the back and leave from the front, with no size limit', async () => {
+  const page = await open('ds=queue&impl=linked');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linked queue');
+  assert.equal(await page.locator('#sizeWrap').isVisible(), false);
+  assert.equal(await page.locator('[data-op="isFull"]').count(), 0);
+  for (const v of ['1', '2', '3', '4', '5', '6', '7', '8']) await finishOp(page, 'enqueue', v);
+  assert.deepEqual(await nodeTexts(page), ['1', '2', '3', '4', '5', '6', '7', '8']);
+  await finishOp(page, 'dequeue');
+  assert.equal(await msg(page), 'Dequeued 1.');
+  assert.deepEqual(await nodeTexts(page), ['2', '3', '4', '5', '6', '7', '8']);
+  await finishOp(page, 'peek');
+  assert.match(await msg(page), /front item is 2/);
+  assert.equal(await page.locator('#stage .tailptr').count(), 1, 'there is a tail pointer');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('linked queue: errors on an empty queue, and emptying it puts head and tail back to empty', async () => {
+  const page = await open('ds=queue&impl=linked');
+  await finishOp(page, 'dequeue');
+  assert.equal(await msg(page), 'Exception: Queue underflow');
+  await finishOp(page, 'enqueue', 'x');
+  await finishOp(page, 'dequeue');
+  await finishOp(page, 'enqueue', 'y');
+  assert.deepEqual(await nodeTexts(page), ['y'], 'a queue that was emptied still works');
+  await finishOp(page, 'isEmpty');
+  assert.match(await msg(page), /not empty/);
+  await page.ctx.close();
+});
+
+test('linked queue: the watch window shows head and tail, and stepping dequeue reaches the tail reset only for the last item', async () => {
+  const page = await open('ds=queue&impl=linked&code=on&lang=py&style=oop&anim=off');
+  await finishOp(page, 'enqueue', 'a');
+  assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wname').allTextContents(), ['self.head', 'self.tail']);
+  assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wval').allTextContents(), ['Node(a)', 'Node(a)']);
+  await op(page, 'dequeue');
+  const seen = [];
+  while (await page.locator('#next').isEnabled()) {
+    seen.push((await page.locator('.ln.active').first().innerText()).replace(/^\d+\s*/, '').trim());
+    await page.click('#next');
+  }
+  assert.ok(seen.includes('self.tail = None'), 'the last item clears tail');
+  assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wval').allTextContents(), ['None', 'None']);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('linked queue: enqueue steps show the new node waiting, then joining, and the tail pointer moves', async () => {
+  const page = await open('ds=queue&impl=linked&code=on&lang=ocr&style=oop&anim=off');
+  await finishOp(page, 'enqueue', 'a');
+  await page.fill('#val', 'b');
+  await op(page, 'enqueue');
+  const counts = [];
+  while (await page.locator('#next').isEnabled()) {
+    counts.push({ chain: await page.locator('#stage .node:not(.ghost):not(.fresh)').count(), all: await page.locator('#stage .node').count() });
+    await page.click('#next');
+  }
+  assert.equal(counts[0].all, 1);
+  assert.equal(counts[counts.length - 1].all, 2);
+  assert.deepEqual(await nodeTexts(page), ['a', 'b']);
+  assert.deepEqual(await page.locator('#watch .wblock').first().locator('.wval').allTextContents(), ['Node(a)', 'Node(b)']);
+  await page.ctx.close();
 });

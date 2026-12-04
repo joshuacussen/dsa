@@ -7,7 +7,8 @@
 
 import { RAISE } from './stack-shared.js';
 import { call } from './call.js';
-import { LinkedStackView } from '../linked-stack-view.js';
+import { ref, prune, nodeInit, NODE_INIT_META, NODE_INIT_LINES, NODE_INIT_OP, nodeClass } from './linked-shared.js';
+import { LinkedView } from '../linked-view.js';
 
 const OP_ORDER = ['push', 'pop', 'peek', 'isEmpty'];   // nodeInit is only ever called by push, so it has no button
 const OP_META = {
@@ -15,8 +16,7 @@ const OP_META = {
   pop:     { label: 'Pop',       name: { py: 'pop',      ocr: 'pop' },     kind: 'function',  params: [],        locals: ['value'],    assigns: ['head'] },
   peek:    { label: 'Peek',      name: { py: 'peek',     ocr: 'peek' },    kind: 'function',  params: [],        assigns: [] },
   isEmpty: { label: 'Is empty?', name: { py: 'is_empty', ocr: 'isEmpty' }, kind: 'function',  params: [],        assigns: [] },
-  // the Node constructor, called by push: __init__ in Python, new in ERL (whose parameter is pData)
-  nodeInit: { label: 'Node', name: { py: '__init__', ocr: 'new' }, kind: 'procedure', ctor: true, params: ['data'], ocrParams: ['pData'], assigns: [] }
+  nodeInit: NODE_INIT_META
 };
 
 const lines = {
@@ -42,35 +42,8 @@ const lines = {
   isEmpty: [
     { id: 'ret',   ind: 1, py: 'return {head} == None', ocr: 'return head == null' }
   ],
-  nodeInit: [
-    { id: 'data',  ind: 1, py: 'self.data = data',  ocr: 'data = pData' },
-    { id: 'next',  ind: 1, py: 'self.next = None',  ocr: 'next = null' }
-  ]
+  nodeInit: NODE_INIT_LINES
 };
-
-/** How a reference to a node reads in the watch window. */
-const ref = (S, id) => (id === null ? null : `Node(${S.nodes[id].data})`);
-
-/** Nodes left over from an earlier pop (no longer linked) are tidied away when the next operation starts. */
-function prune(S) {
-  const live = new Set();
-  for (let id = S.head; id !== null; id = S.nodes[id].next) live.add(id);
-  for (const id of Object.keys(S.nodes)) if (!live.has(Number(id))) delete S.nodes[id];
-  S.fresh = null;
-}
-
-/** The Node constructor. The empty node exists as soon as it is called; __init__ then fills it in. Returns the node's id. */
-function* nodeInit(S, L, v) {
-  yield { line: 'def', msg: `Node(${v}) makes a new, empty node and runs its constructor, passing in ${v}.` };
-  const id = S.nextId++;
-  S.nodes[id] = { id };
-  S.fresh = id;
-  yield { line: 'data', msg: `Store ${v} in the node's data.`, hl: id };
-  S.nodes[id].data = v;
-  yield { line: 'next', msg: 'Set the node\'s next link to empty, because it does not link to another node yet.', hl: id };
-  S.nodes[id].next = null;
-  return { msg: '', ret: id };
-}
 
 function* push(S, L, v) {
   prune(S);
@@ -130,13 +103,8 @@ function* isEmpty(S) {
 }
 
 function setup(lang, style) {
+  const node = nodeClass(lang);
   if (lang === 'py') {
-    const node = [
-      { ind: 0, text: 'class Node:' },
-      { ind: 1, text: 'def __init__(self, data):' },
-      { ind: 2, text: 'self.data = data' },
-      { ind: 2, text: 'self.next = None' }
-    ];
     return style === 'oop'
       ? [...node,
         { ind: 0, text: 'class Stack:' },
@@ -145,16 +113,6 @@ function setup(lang, style) {
         { ind: 0, text: 'my_stack = Stack()' }]
       : [...node, { ind: 0, text: 'head = None' }];
   }
-  const node = [
-    { ind: 0, text: 'class Node' },
-    { ind: 1, text: 'public data' },
-    { ind: 1, text: 'public next' },
-    { ind: 1, text: 'public procedure new(pData)' },
-    { ind: 2, text: 'data = pData' },
-    { ind: 2, text: 'next = null' },
-    { ind: 1, text: 'endprocedure' },
-    { ind: 0, text: 'endclass' }
-  ];
   return style === 'oop'
     ? [...node,
       { ind: 0, text: 'class Stack' },
@@ -176,7 +134,7 @@ const convention = {
     pop:     { ...OP_META.pop,     lines: lines.pop,     gen: pop },
     peek:    { ...OP_META.peek,    lines: lines.peek,    gen: peek },
     isEmpty: { ...OP_META.isEmpty, lines: lines.isEmpty, gen: isEmpty },
-    nodeInit: { ...OP_META.nodeInit, lines: lines.nodeInit, gen: nodeInit }
+    nodeInit: NODE_INIT_OP
   }
 };
 
@@ -195,6 +153,6 @@ export const linkedStack = {
   opMeta: OP_META,
   conventions: { default: convention },
   convention: () => convention,
-  createView: (stage) => new LinkedStackView(stage),
+  createView: (stage) => new LinkedView(stage),
   vars: (S) => [['head', ref(S, S.head)]]
 };

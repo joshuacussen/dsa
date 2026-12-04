@@ -26,7 +26,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | Option | Effect |
 |---|---|
 | `?ds=stack` or `?ds=queue` | Which structure to show (hides the navigation) |
-| `?impl=array` or `?impl=linked` (stack), `?impl=linear` or `?impl=circular` (queue) | Which implementation (hides the selector). Alone, it also picks the structure |
+| `?impl=array` or `?impl=linked` (stack), `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue) | Which implementation (hides the selector). Alone, it also picks the structure |
 | `?top=last-item` or `?top=next-free` | Which convention the stack's `top` uses |
 | `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |
 | `?empty=keep` or `?empty=reset` | Linear queue: whether the pointers go back to the start when it empties |
@@ -48,7 +48,7 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 - `js/engine.js` — runs an operation step by step, automatically, or all at once
 - `js/stack-view.js`, `js/queue-view.js` — draw each structure
 - `js/watch-view.js` — the watch window
-- `js/svg-stage.js`, `js/linked-stack-view.js` — the SVG drawing area and the linked stack drawn on it
+- `js/svg-stage.js`, `js/linked-view.js` — the SVG drawing area and the linked stack and queue drawn on it
 - `js/code-view.js` — expands code listings for the chosen language and style
 - `js/settings.js` — URL options and remembered settings
 - `tools/stamp.mjs` — writes the cache-busting versions into `index.html`

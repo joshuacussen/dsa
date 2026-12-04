@@ -426,3 +426,98 @@ test('linked stack is deterministic, and its outcome messages do not mention the
     assert.ok(!leaks.test(first.result.msg), first.result.msg);
   }
 });
+
+
+/* ---------- linked queue ---------- */
+const linkedQueue = structures.queue.implementations.linked;
+const qconv = linkedQueue.conventions.default;
+const qchain = (S) => { const out = []; for (let id = S.head; id !== null; id = S.nodes[id].next) out.push(id); return out; };
+
+test('linked queue matches a reference model, and tail always points at the last node (or nothing when empty)', () => {
+  const next = rng(31337);
+  const S = qconv.init(6);
+  const ref = [];
+  for (let step = 0; step < 800; step++) {
+    const r = next();
+    if (r < 0.45) {
+      const v = String(Math.floor(next() * 99) + 1);
+      assert.ok(!run(qconv.ops.enqueue, S, v).result.error);
+      ref.push(v);
+    } else if (r < 0.75) {
+      const { result } = run(qconv.ops.dequeue, S);
+      if (ref.length === 0) assert.ok(result.error); else assert.equal(result.ret, ref.shift());
+    } else if (r < 0.9) {
+      const { result } = run(qconv.ops.peek, S);
+      if (ref.length === 0) assert.ok(result.error); else assert.equal(result.ret, ref[0]);
+    } else {
+      assert.equal(run(qconv.ops.isEmpty, S).result.ret, ref.length === 0);
+    }
+    const ids = qchain(S);
+    assert.deepEqual(ids.map((id) => S.nodes[id].data), ref, `list after step ${step}`);
+    assert.equal(S.tail, ids.length ? ids[ids.length - 1] : null, `tail after step ${step}`);
+    if (ids.length) assert.equal(S.nodes[S.tail].next, null, 'the last node links to nothing');
+  }
+});
+
+test('linked queue: enqueue calls the Node constructor and is_empty() as frames, and takes different branches', () => {
+  const S = qconv.init(6);
+  const first = run(qconv.ops.enqueue, S, 'a').steps;
+  const second = run(qconv.ops.enqueue, S, 'b').steps;
+  const callers = (steps) => steps.filter((s) => !s.frame).map((s) => s.line).filter((l, i, a) => l !== a[i - 1]);
+  assert.deepEqual(callers(first), ['def', 'new', 'if', 'sethead', 'settail'], 'an empty queue sets head');
+  assert.deepEqual(callers(second), ['def', 'new', 'if', 'link', 'settail'], 'otherwise it links after tail');
+  assert.deepEqual([...new Set(second.filter((s) => s.frame).map((s) => s.frame))], ['nodeInit', 'isEmpty']);
+  assert.equal(qconv.ops.isFull, undefined, 'no isFull() on a linked queue');
+});
+
+test('linked queue: dequeueing the last item clears tail as well as head', () => {
+  const S = qconv.init(6);
+  run(qconv.ops.enqueue, S, 'a');
+  run(qconv.ops.enqueue, S, 'b');
+  const one = run(qconv.ops.dequeue, S).steps.map((s) => s.line);
+  assert.ok(!one.includes('cleartail'), 'not when the queue still has items');
+  const last = run(qconv.ops.dequeue, S).steps.map((s) => s.line);
+  assert.ok(last.includes('cleartail'));
+  assert.equal(S.head, null);
+  assert.equal(S.tail, null);
+});
+
+test('linked queue: highlighted lines exist in every language and style; listings read as the code', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(qconv.ops)) {
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [0, 1, 3]) {
+          const S = qconv.init(5);
+          for (let i = 0; i < fill; i++) run(qconv.ops.enqueue, S, String(i));
+          for (const s of run(def, S, 'v').steps) {
+            const known = s.frame ? new Set(listing(qconv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+            assert.ok(known.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+            if (s.frame) assert.ok(ids.has(s.from), `${op} has no calling line "${s.from}"`);
+          }
+        }
+      }
+    }
+  }
+  const text = (op, lang, style) => listing(qconv.ops[op], lang, style).map((l) => l.text).join('\n');
+  assert.match(text('enqueue', 'py', 'oop'), /if self\.is_empty\(\):\n\s*self\.head = new_node\nelse:\n\s*self\.tail\.next = new_node\n\s*self\.tail = new_node/);
+  assert.match(text('dequeue', 'ocr', 'proc'), /if head == null then\n\s*tail = null\nendif/);
+  assert.match(text('enqueue', 'py', 'proc'), /global head, tail/);
+});
+
+test('linked queue is deterministic, and its outcome messages do not mention the implementation', () => {
+  const next = rng(11);
+  const S = qconv.init(4);
+  const leaks = /\.next|\.data|head =|tail =|\bself\b/;
+  for (let i = 0; i < 200; i++) {
+    const r = next();
+    const op = r < 0.5 ? 'enqueue' : r < 0.8 ? 'dequeue' : ['peek', 'isEmpty'][Math.floor(next() * 2)];
+    const arg = op === 'enqueue' ? String(Math.floor(next() * 99)) : undefined;
+    const copy = structuredClone(S);
+    const first = run(qconv.ops[op], S, arg);
+    const again = run(qconv.ops[op], copy, arg);
+    assert.deepEqual(again.steps, first.steps);
+    assert.deepEqual(copy, S);
+    assert.ok(!leaks.test(first.result.msg), first.result.msg);
+  }
+});

@@ -17,7 +17,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 
 ## Current state
 
-Array-based **stack**, **linked stack** (object nodes with `data`/`next` and a `head`, drawn in the SVG stage), **circular queue** and **linear queue**. Nav entries for Tree and Binary tree exist but are disabled.
+Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. Nav entries for Tree and Binary tree exist but are disabled.
 
 Three levels: a *structure* (stack, queue) has *implementations* (queue: linear, circular), and an
 implementation has *conventions*. The nav picks the structure, an Implementation selector picks the
@@ -48,7 +48,7 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 - `js/engine.js` — `Runner`: step, auto, or run-all over a generator; counts `steps` and `finished` so a position can be recreated
 - `js/watch-view.js` — draws the watch window from blocks computed in `main.js` (`watchBlocks`)
 - `js/structures/index.js` — registry: structure → implementations. Each implementation descriptor carries its title, ops, conventions, optional `options` and `convention(get)` (when several settings pick the convention), `createView` and `vars(S)`; `main.js` is structure-agnostic
-- `js/svg-stage.js` — reusable SVG drawing area (`rect`, `text`, `line`, `arrow`, `group`, `fit`) that scales to its container; `js/linked-stack-view.js` draws the linked stack on it (trees and linked queues will reuse it)
+- `js/svg-stage.js` — reusable SVG drawing area (`rect`, `text`, `line`, `arrow`, `group`, `fit`) that scales to its container; `js/linked-view.js` draws linked stacks and queues on it (`tail: true` adds the tail pointer; trees will reuse the stage)
 - `js/stack-view.js`, `js/queue-view.js` — draw slots; ask the convention for `slot(S, i) -> {kind, text}`
 - `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
 - `js/settings.js` — URL params (lock a setting) and localStorage (remember it)
@@ -111,7 +111,9 @@ projected in lessons and on students' laptops/Chromebooks.
 5. Views share an informal interface (`build(size)`, `render(S, convention, hl)`); trees will need a different one.
 6. Queue is drawn as a row, not a ring; a ring view would suit the circular idea.
 
-## Linked stack notes
+## Linked stack and queue notes
+
+Shared pieces (node state, `prune`, `ref`, the Node constructor op and the Node class setup lines) are in `structures/linked-shared.js`. The linked queue (`linked-queue.js`) enqueues by building a node, then `if is_empty(): head = new_node else: tail.next = new_node`, then `tail = new_node`; dequeue moves head on and, if head is now empty, sets `tail = None` (a step that only runs for the last item). A new node waits on the second row just past the back, then joins the row when linked. `?impl=linked` alone picks the stack; use `?ds=queue&impl=linked` for the queue.
 
 `structures/linked-stack.js`: no max size, so `bounded: false`, `noSize: true`, no `isFull`, and `pointerKey: null` (main.js hides the pointer and size controls for these). State is `{ head, nextId, nodes: {id: {id, data, next}}, fresh }`; `hl` passed to the view is a node id. A node not reachable from `head` is drawn on a second row: dashed while being built in a push, faded after a pop until the next push/pop (`prune`). Node references show in the watch window as `Node(7)`; empty is `None` / `null` (ERL uses lowercase `null`). Push calls the **Node constructor** as a call frame (`nodeInit` in the ops, no button; `ctor: true` makes the header `def __init__(self, data)` / `public procedure new(pData)` in every style; `ocrParams` gives ERL's `pData`). `call()` takes an `args` array that the call stack and watch window show (`__init__(4)`). Any new structure that creates objects should do the same. **Animation:** descriptors with `animates: true` get `render(S, conv, hl, { animate: ms })` on forward steps only (`animNext` / `jumping` in `main.js`; step back, redo and hidden-code never animate). The view remembers where nodes and arrows were drawn (`prev`) and tweens what moved (`SvgStage.tween`, `fit({defer})`); new things fade in. Header "Animate" toggle, `?anim=on|off`, off under `prefers-reduced-motion`; the duration is capped by the Speed slider. The stage keeps a fixed height (two rows reserved) so layout does not jump. Generic logic tests use `arrayImplementations()`; the linked stack has its own tests.
 
