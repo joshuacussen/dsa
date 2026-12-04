@@ -68,6 +68,8 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 
 ## Gotchas
 
+- **Run `npm run stamp` after editing any file under `js/` or `css/`.** It rewrites the import map and `?v=` hashes in `index.html` (cache busting for GitHub Pages' ~10 minute cache). `npm test` fails if it is stale. Never edit that block by hand.
+
 - Queue state keeps a `live` array (drawing aid) so slots turn live/ghost at the right step; queue `length` distinguishes full from empty. OCR uses `MOD`, Python `%`.
 - The code card is `hidden` but its listing is still in the DOM when code is off.
 

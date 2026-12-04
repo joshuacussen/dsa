@@ -281,3 +281,19 @@ test('all operation buttons look the same (no single operation is highlighted)',
     await page.ctx.close();
   }
 });
+
+/* ---------- cache busting ---------- */
+test('every script and the stylesheet is requested with a version, and the page works', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const urls = [];
+  page.on('request', (r) => { if (/\.(js|css)(\?|$)/.test(r.url())) urls.push(r.url()); });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url);
+  await page.waitForSelector('#opBtns button');
+  assert.ok(urls.length > 10, `saw ${urls.length} requests`);
+  for (const u of urls) assert.match(u, /\?v=[0-9a-f]{8}$/, `unversioned request: ${u}`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

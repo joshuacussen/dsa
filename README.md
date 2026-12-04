@@ -40,6 +40,20 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 - `js/stack-view.js`, `js/queue-view.js` — draw each structure
 - `js/code-view.js` — expands code listings for the chosen language and style
 - `js/settings.js` — URL options and remembered settings
+- `tools/stamp.mjs` — writes the cache-busting versions into `index.html`
+
+## Deploying
+
+GitHub Pages lets browsers cache files for about ten minutes, which can leave a visitor with a new
+`index.html` but old scripts. To prevent that, `index.html` carries an import map and `?v=` hashes
+for every script and the stylesheet. **After editing anything under `js/` or `css/`, run:**
+
+```
+npm run stamp
+```
+
+`npm test` fails if the hashes are out of date. Nothing is built: the stamped `index.html` is what
+gets deployed.
 
 ## Tests
 
