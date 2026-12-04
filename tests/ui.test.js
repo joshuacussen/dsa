@@ -270,3 +270,14 @@ test('dark mode is a switch that sets the theme and is remembered', async () => 
   assert.equal(await sw.isChecked(), before !== 'dark', 'switch matches the remembered theme');
   await page.ctx.close();
 });
+
+test('all operation buttons look the same (no single operation is highlighted)', async () => {
+  for (const ds of ['stack', 'queue']) {
+    const page = await open(`ds=${ds}`);
+    const styles = await page.locator('[data-op]').evaluateAll((bs) =>
+      bs.map((b) => { const c = getComputedStyle(b); return [c.backgroundColor, c.color, c.fontWeight].join('|'); }));
+    assert.ok(styles.length >= 5);
+    assert.equal(new Set(styles).size, 1, `${ds}: ${styles.join(' / ')}`);
+    await page.ctx.close();
+  }
+});

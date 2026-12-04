@@ -41,8 +41,6 @@ button.btn {
   padding: 7px 13px; cursor: pointer;
 }
 button.btn:hover:not(:disabled) { border-color: var(--accent); }
-button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-:root[data-theme="dark"] button.btn.primary { color: #0b1020; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input[type="text"], select {

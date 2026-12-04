@@ -243,7 +243,7 @@ function setStructure(id) {
   struct.opOrder.forEach((k) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn' + (k === struct.valueOp ? ' primary' : '');
+    b.className = 'btn';
     b.dataset.op = k;
     b.textContent = struct.opMeta[k].label;
     b.addEventListener('click', () => startOp(k));
