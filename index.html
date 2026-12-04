@@ -18,9 +18,9 @@
   "imports": {
     "./js/code-view.js": "./js/code-view.js?v=9ac06ec9",
     "./js/engine.js": "./js/engine.js?v=50cc04c4",
-    "./js/queue-view.js": "./js/queue-view.js?v=94f6fcff",
-    "./js/settings.js": "./js/settings.js?v=69b759f8",
-    "./js/stack-view.js": "./js/stack-view.js?v=acd83e13",
+    "./js/queue-view.js": "./js/queue-view.js?v=ccacca06",
+    "./js/settings.js": "./js/settings.js?v=281f862c",
+    "./js/stack-view.js": "./js/stack-view.js?v=88af6324",
     "./js/structures/call.js": "./js/structures/call.js?v=c17cf76d",
     "./js/structures/index.js": "./js/structures/index.js?v=613aadd0",
     "./js/structures/linear-queue.js": "./js/structures/linear-queue.js?v=13641d47",
@@ -36,7 +36,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=4651452a">
+<link rel="stylesheet" href="css/style.css?v=8154e522">
 </head>
 <body>
 <div class="app">
@@ -48,6 +48,9 @@
       <button disabled title="Coming soon">Binary tree</button>
     </nav>
     <div class="actions">
+      <label class="small" id="codeSizeWrap">Code size
+        <select id="codeSize" aria-label="Code size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select>
+      </label>
       <label class="small" id="zoomWrap">Zoom
         <select id="zoom" aria-label="Zoom"><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
       </label>
@@ -63,17 +66,6 @@
       <div class="row" id="ops">
         <input id="val" type="text" maxlength="4" placeholder="random" aria-label="Value to add">
         <span class="opbtns" id="opBtns"></span>
-      </div>
-
-      <div class="row" id="steps">
-        <div class="seg" role="group" aria-label="Run mode">
-          <button type="button" data-mode="step" aria-pressed="true">Step</button>
-          <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
-        </div>
-        <button class="btn" id="back" type="button" title="Go back one step (left arrow key)">Back</button>
-        <button class="btn" id="next" type="button">Next step</button>
-        <button class="btn" id="skip" type="button">Finish</button>
-        <label class="small">Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
       </div>
 
       <div class="row">
@@ -103,29 +95,46 @@
 
     <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the visual and code panels" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
 
-    <section class="card" id="codeCard" aria-labelledby="h-code">
-      <h2 id="h-code">Code</h2>
-      <div class="row">
-        <div class="seg" id="langSeg" role="group" aria-label="Language">
-          <button type="button" data-lang="py" aria-pressed="true">Python</button>
-          <button type="button" data-lang="ocr" aria-pressed="false">OCR ERL</button>
+    <div class="side" id="side">
+      <section class="card" id="stepCard" aria-labelledby="h-step">
+        <h2 id="h-step">Step through the code</h2>
+        <div class="row" id="steps">
+          <div class="seg" role="group" aria-label="Run mode">
+            <button type="button" data-mode="step" aria-pressed="true">Step</button>
+            <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
+          </div>
+          <button class="btn" id="back" type="button" title="Go back one step (left arrow key)">Step back</button>
+          <button class="btn" id="next" type="button" title="Go forward one step (right arrow key)">Step forward</button>
+          <button class="btn" id="skip" type="button">Finish</button>
+          <label class="small">Speed <input id="speed" type="range" min="1" max="10" value="5"></label>
         </div>
-        <div class="seg" id="styleSeg" role="group" aria-label="Style">
-          <button type="button" data-style="oop" aria-pressed="true">OOP</button>
-          <button type="button" data-style="proc" aria-pressed="false">Procedural</button>
+        <p class="hint">The highlighted line is the one about to run. The left and right arrow keys also step back and forward.</p>
+      </section>
+
+      <section class="card" id="codeCard" aria-labelledby="h-code">
+        <h2 id="h-code">Code</h2>
+        <div class="row">
+          <div class="seg" id="langSeg" role="group" aria-label="Language">
+            <button type="button" data-lang="py" aria-pressed="true">Python</button>
+            <button type="button" data-lang="ocr" aria-pressed="false">OCR ERL</button>
+          </div>
+          <div class="seg" id="styleSeg" role="group" aria-label="Style">
+            <button type="button" data-style="oop" aria-pressed="true">OOP</button>
+            <button type="button" data-style="proc" aria-pressed="false">Procedural</button>
+          </div>
         </div>
-      </div>
-      <div class="tabs" id="tabs" role="group" aria-label="Operation"></div>
-      <div class="code" id="code"></div>
-      <div class="callbox" id="callBox" hidden>
-        <h3 id="callTitle"></h3>
-        <div class="code" id="callCode"></div>
-      </div>
-      <p class="hint">The highlighted line is the one about to run. Press the right arrow key to step forward.</p>
-    </section>
+        <div class="tabs" id="tabs" role="group" aria-label="Operation"></div>
+        <div class="code" id="code"></div>
+        <div class="callbox" id="callBox" hidden>
+          <h3 id="callTitle"></h3>
+          <div class="code" id="callCode"></div>
+        </div>
+
+      </section>
+    </div>
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=f449b718"></script>
+<script type="module" src="js/main.js?v=3a397b7b"></script>
 </body>
 </html>

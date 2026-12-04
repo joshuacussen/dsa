@@ -7,12 +7,11 @@
 
 export class StackView {
   constructor(stage) {
-    stage.innerHTML = '<div class="ceiling"></div><div class="stack"></div><div class="floor"></div><p class="legend"></p>';
+    stage.innerHTML = '<div class="ceiling"></div><div class="stack"></div><div class="floor"></div>';
     this.els = {
       ceiling: stage.querySelector('.ceiling'),
       stack: stage.querySelector('.stack'),
-      floor: stage.querySelector('.floor'),
-      legend: stage.querySelector('.legend')
+      floor: stage.querySelector('.floor')
     };
     this.slots = [];
     this.prevLive = [];
@@ -40,12 +39,10 @@ export class StackView {
   }
 
   render(S, convention, hl) {
-    let ghosts = false;
     const live = [];
     for (let i = 0; i < S.size; i++) {
       const { box, ptr } = this.slots[i];
       const info = convention.slot(S, i);
-      if (info.kind === 'ghost') ghosts = true;
       box.className = 'box ' + info.kind + (hl === i ? ' hl' : '');
       box.textContent = info.text;
       ptr.textContent = i === S.top ? '◀ top' : '';
@@ -57,8 +54,5 @@ export class StackView {
 
     this.els.floor.textContent = S.top < 0 ? `▲ top = ${S.top} (empty)` : '';
     this.els.ceiling.textContent = S.top >= S.size ? `▼ top = ${S.top} (full, past the last slot)` : '';
-    this.els.legend.textContent = ghosts
-      ? 'Faded values are stale: still in the array, but not part of the stack.'
-      : '';
   }
 }

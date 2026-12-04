@@ -9,6 +9,7 @@
    ?lang=python | ocr (or erl)             which language the code is shown in
    ?code=off                      hide the code completely (no toggle)
    ?code=on                       show the code at first (toggle still available)
+   ?codesize=s | m | l | xl       size of the code and watch window text; hides its control
    ?zoom=100 | 125 | 150          text and drawing size (for projecting); hides the zoom control
    ?vars=off                      hide the top pointer and the variable chips
 
@@ -20,6 +21,10 @@ const params = new URLSearchParams(location.search);
 const ALIASES = {
   python: 'py',
   erl: 'ocr',
+  small: 's',
+  medium: 'm',
+  large: 'l',
+  xlarge: 'xl',
   procedural: 'proc',
   procedure: 'proc',
   object: 'oop',
@@ -77,6 +82,7 @@ export const settings = {
   style: choice('style', ['oop', 'proc'], 'oop'),
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,
+  codesize: choice('codesize', ['s', 'm', 'l', 'xl'], 'm'),
   zoom: choice('zoom', ['100', '125', '150'], '100'),
   vars: (params.get('vars') || '').toLowerCase() !== 'off'
 };

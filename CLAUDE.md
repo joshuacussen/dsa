@@ -13,6 +13,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 - Students may be asked to write these implementations themselves, so the **code view must be
   hideable** and hidden-code mode must not leak implementation details (see below).
 - Use spaceless em-dashes in any prose written for Joshua, or avoid them.
+- **No explainer captions** under or around the visuals ("front and rear only move forwards", "faded values are stale" and the like). Joshua dislikes them; never add them. State annotations (`top = -1 (empty)`) and step narration are fine.
 
 ## Current state
 
@@ -66,7 +67,7 @@ ones read "not assigned yet"), a callee frame during a call, and Returned. Chang
 step are highlighted with the old value (`noteChanges`). Frames are the start of the recursion call-frame
 stack planned for trees.
 
-**Step back works by replay:** `main.js` keeps a timeline `tl` of `{ key, arg, S0 }` (the operation, its
+**Step back works by replay** (buttons "Step back" / "Step forward", arrow keys): `main.js` keeps a timeline `tl` of `{ key, arg, S0 }` (the operation, its
 argument, and a `structuredClone` of the state it started from) and `at`. Any position is recreated by
 `launch()` (clone S0, new generator) then silently advancing; `goTo(i, p)`, `goToEnd(i)`, `showInitial()`.
 This **relies on operations being deterministic** (a logic test guards it): never use randomness or
@@ -78,9 +79,10 @@ and never reveal steps.
 
 `.app` is up to 1600px wide. A grid holds the visual card, a draggable divider (`#divider`, keyboard
 accessible, 25%–75%, remembered in `dsv.split`) and the code card; below 860px it stacks. A Zoom
-control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code font size is
-set by a container query so the longest line of any operation (`--code-cols`, set in `buildCode`) fills the
-code panel; widening the panel enlarges the code (clamped to .8–1.5rem). Joshua uses it both
+control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code and watch window text size is a
+setting (header "Code size", `?codesize=s|m|l|xl`, CSS variable `--code-size`); an earlier automatic scaling
+by container query was removed because Joshua did not like the size changing. The step controls are their own
+card (`#stepCard`, labelled "Step back" / "Step forward") above the code card, inside `#side`. Joshua uses it both
 projected in lessons and on students' laptops/Chromebooks.
 
 ## Decisions for trees (agreed with Joshua, not built yet)

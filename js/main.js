@@ -48,14 +48,6 @@ const lang = () => settings.lang.value;
 const style = () => settings.style.value;
 
 /* ---------- code panel ---------- */
-/** Width, in characters, of the widest line in any listing: the code is scaled to fit this
- *  (and so does not change size when you switch between operations). */
-function codeColumns() {
-  const c = conv();
-  const all = [...struct.opOrder.map((k) => listing(c.ops[k], lang(), style())), c.setup(lang(), style(), size)];
-  return Math.max(...all.flat().map((l) => l.text.length + l.ind * 4)) + 3;   // + the line numbers
-}
-
 function buildCode() {
   const c = conv();
   const lines = viewOp === 'setup'
@@ -63,7 +55,6 @@ function buildCode() {
     : listing(c.ops[viewOp], lang(), style());
   curLines = lines;
   renderListing($('#code'), lines, lang());
-  $('#codeCard').style.setProperty('--code-cols', codeColumns());
 
   const tabs = $('#tabs');
   tabs.innerHTML = '';
@@ -160,11 +151,11 @@ function render() {
 
 function applyVisibility() {
   const showCode = settings.code.value;
-  $('#codeCard').hidden = !showCode;
-  $('#steps').hidden = !showCode;
+  $('#side').hidden = !showCode;
   $('#grid').classList.toggle('no-code', !showCode);
   $('#divider').hidden = !showCode;
   $('#zoomWrap').hidden = settings.zoom.locked;
+  $('#codeSizeWrap').hidden = settings.codesize.locked;
   $('#showCodeWrap').hidden = settings.code.locked;
   $('#showCode').checked = showCode;
   $('#pointerWrap').hidden = settings[struct.pointerKey].locked;
@@ -471,6 +462,14 @@ function applySplit() {
   });
   applySplit();
 })();
+
+const CODE_SIZES = { s: '.9rem', m: '1.05rem', l: '1.3rem', xl: '1.6rem' };
+function applyCodeSize(v) {
+  document.documentElement.style.setProperty('--code-size', CODE_SIZES[v]);
+  $('#codeSize').value = v;
+}
+$('#codeSize').addEventListener('change', (e) => { update('codesize', e.target.value); applyCodeSize(e.target.value); });
+applyCodeSize(settings.codesize.value);
 
 function applyZoom(z) {
   document.documentElement.style.zoom = z === '100' ? '' : String(Number(z) / 100);

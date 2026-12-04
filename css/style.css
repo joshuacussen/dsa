@@ -37,6 +37,7 @@ nav button:disabled { opacity: .55; cursor: not-allowed; }
 }
 
 /* The draggable divider between the visual and the code */
+.side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .divider { align-self: stretch; position: relative; cursor: col-resize; touch-action: none; outline: none; }
 .divider::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--border); transition: background .15s; }
 .divider:hover::before, .divider.dragging::before, .divider:focus-visible::before { background: var(--accent); }
@@ -102,26 +103,25 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .floor { margin-top: 10px; min-height: 1.4em; }
 .ceiling { margin-bottom: 10px; }
 .ceiling:empty { display: none; }
-.legend { font-size: .8rem; color: var(--muted); text-align: center; margin: 8px 0 0; min-height: 1.2em; }
 
 .msg { border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 10px 12px; min-height: 3.4em; margin-bottom: 10px; }
 .msg.err { border-color: var(--err); background: var(--err-soft); }
 /* Watch window */
 .watch { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
-.wblock { border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); padding: 6px 8px 8px; min-width: 150px; }
+.wblock { border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); padding: 6px 8px 8px; min-width: 170px; }
 .wblock.active { border-color: var(--accent); }
 .wblock.returned { border-color: var(--accent); background: var(--accent-soft); }
-.wblock h3 { font: 600 .7rem system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px 4px; }
-.wrow { display: flex; align-items: baseline; gap: 8px; padding: 1px 4px; border-radius: 5px; font: .85rem ui-monospace, Menlo, Consolas, monospace; }
+.wblock h3 { font: 600 .75rem system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px 4px; }
+.wrow { display: flex; align-items: baseline; gap: 8px; padding: 1px 4px; border-radius: 5px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--code-size, 1.05rem); }
 .wname { color: var(--muted); margin-right: auto; padding-right: 10px; }
 .wval { font-weight: 700; }
 .wval.unset { font-weight: 400; font-style: italic; color: var(--muted); }
 .wold { color: var(--muted); text-decoration: line-through; }
 .wrow.changed { background: var(--hl); }
-.wnone { margin: 0 0 0 4px; font-size: .8rem; color: var(--muted); }
+.wnone { margin: 0 0 0 4px; font-size: .9rem; color: var(--muted); }
 
 /* ?vars=off hides the pointers and the watch window */
-.no-vars .ptr, .no-vars .floor, .no-vars .ceiling, .no-vars .watch, .no-vars .legend { display: none; }
+.no-vars .ptr, .no-vars .floor, .no-vars .ceiling, .no-vars .watch { display: none; }
 
 /* Queue visual */
 .queue { display: grid; gap: 6px; max-width: 560px; margin: 0 auto; }
@@ -129,23 +129,17 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .qslot .idx { text-align: center; }
 .qslot .box { height: 48px; font-size: .95rem; padding: 0 2px; }
 .qslot .ptr { display: flex; flex-direction: column; align-items: center; font-size: .7rem; line-height: 1.3; min-height: 2.6em; }
-.wrap-note { font-size: .8rem; color: var(--muted); text-align: center; margin: 8px 0 0; }
-.no-vars .wrap-note, .no-vars .qslot .ptr { display: none; }
+.no-vars .qslot .ptr { display: none; }
 .opbtns { display: contents; }
 
 /* Code */
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
 .tabs button { border: 1px solid var(--border); background: none; border-radius: 8px; padding: 4px 10px; cursor: pointer; font: .85rem ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
 .tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-/* The code scales to fill its panel: the font size is the panel's width divided by the number of
-   columns in the longest line of any operation (--code-cols, set by main.js), so lines neither
-   scroll sideways nor leave most of the panel empty. 40px is the block's borders and gutters,
-   and 0.61em is how wide a monospace character is. */
-#codeCard { container-type: inline-size; }
+/* The code size is a setting (Code size in the header), shared by the code and the watch window. */
 .code {
   background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 0; overflow-x: auto;
-  font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.7; font-size: .95rem;
-  font-size: clamp(.8rem, calc((100cqi - 40px) / (var(--code-cols, 44) * 0.61)), 1.5rem);
+  font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.7; font-size: var(--code-size, 1.05rem);
 }
 .ln { display: flex; padding: 0 12px 0 0; white-space: pre; border-left: 4px solid transparent; }
 .ln.active { background: var(--hl); border-left-color: var(--accent); }

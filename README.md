@@ -34,6 +34,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | `?lang=python` or `?lang=ocr` (`erl` also works) | Which language the code is shown in |
 | `?code=off` | Hide the code completely (no toggle) |
 | `?code=on` | Show the code at first (toggle still available) |
+| `?codesize=s`, `m`, `l` or `xl` | Size of the code and watch window text (hides the Code size control) |
 | `?zoom=100`, `125` or `150` | Text and drawing size, for projecting (hides the zoom control) |
 | `?vars=off` | Hide the `top` pointer and variable chips |
 
@@ -57,7 +58,7 @@ parameters and locals (a local such as `value` reads "not assigned yet" until th
 run), a second frame while one function calls another, and what was returned. A value that changed in
 the last step is highlighted with its old value. `?vars=off` hides it.
 
-**Back** (or the left arrow key) goes back one step, across operations too, and **Next step** (or the
+**Step back** (or the left arrow key) goes back one step, across operations too, and **Step forward** (or the
 right arrow key) goes forward again, including into operations you went back over. Starting a new
 operation drops the steps you went back over. With the code hidden, the left arrow undoes a whole
 operation.
@@ -67,8 +68,8 @@ operation.
 On a wide screen the visual and the code sit side by side. Drag the divider between them (or focus it
 and use the left and right arrow keys, Shift for bigger steps; double-click or Home resets) to give
 either more room. The position is remembered. Below 860px the panels stack. The Zoom control scales
-everything up for a projector. The code text scales to fill its panel, so widening the panel makes the
-code bigger.
+everything up for a projector. Stepping (Step/Auto, Step back, Step forward, Finish, Speed) has its own card above the code. The Code
+size control in the header sets the text size of the code and the watch window.
 
 ## Deploying
 

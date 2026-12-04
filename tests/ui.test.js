@@ -58,7 +58,7 @@ for (const [ds, add, take, conv] of [
     test(`${ds}/${pointer}: code hidden runs instantly and describes outcomes only`, async () => {
       const page = await open(`ds=${ds}&impl=circular&${conv}=${pointer}`);
       assert.equal(await page.locator('#codeCard').isVisible(), false);
-      assert.equal(await page.locator('#steps').isVisible(), false);
+      assert.equal(await page.locator('#stepCard').isVisible(), false);
 
       await finishOp(page, add, '5');
       assert.match(await msg(page), new RegExp(`^${add === 'push' ? 'Pushed' : 'Enqueued'} 5\\.$`));
@@ -349,7 +349,7 @@ for (const pointer of ['last-item', 'next-free']) {
     for (const v of ['a', 'b', 'c']) await finishOp(page, 'enqueue', v);
     await finishOp(page, 'dequeue'); await finishOp(page, 'dequeue');
     assert.equal(await page.locator('.box.wasted').count(), 2);
-    assert.match(await page.locator('#stage .legend').innerText(), /Hatched slots are behind front/);
+    assert.equal(await page.locator('#stage .legend, #stage .wrap-note').count(), 0);
     await finishOp(page, 'isFull');
     assert.match(await msg(page), /full/);
     await finishOp(page, 'enqueue', 'd');
@@ -775,32 +775,75 @@ test('the arrow keys on the divider resize the panels and do not also step the c
   await page.ctx.close();
 });
 
-/* ---------- the code scales to its panel ---------- */
-test('code: the font fills the panel, grows when the panel is widened, and long lines do not scroll', async () => {
-  const page = await openWide('impl=circular&code=on&lang=python&style=oop', 1500);
-  const fontSize = () => page.locator('#code').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-  const overflow = () => page.locator('#code').evaluate((e) => e.scrollWidth - e.clientWidth);
-  const normal = await fontSize();
-  assert.ok(normal > 15.5, `bigger than the old fixed 15.2px on a wide screen: ${normal}`);
-  for (const k of ['enqueue', 'dequeue', 'peek', 'is_empty', 'is_full', 'setup']) {
-    await page.click(`#tabs button:has-text("${k}")`);
-    assert.ok((await overflow()) <= 1, `${k}: no sideways scrolling (${await overflow()}px over)`);
-    assert.equal(await fontSize(), normal, `${k}: the size does not change between tabs`);
-  }
-  // give the code panel more room, then less
-  await page.focus('#divider');
-  for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
-  const larger = await fontSize();
-  for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowRight');
-  const smaller = await fontSize();
-  assert.ok(larger > normal && smaller < normal, `${smaller} < ${normal} < ${larger}`);
-  assert.ok(smaller >= 12.7, 'never below the minimum');
+/* ---------- stepping has its own card ---------- */
+test('stepping is its own card above the code, with Step back and Step forward', async () => {
+  const page = await openWide('ds=stack&code=on', 1400);
+  const visual = page.locator('section.card').first();
+  assert.equal(await visual.locator('#next').count(), 0, 'not inside the visual card');
+  assert.equal(await visual.locator('#back').count(), 0);
+  assert.equal(await page.locator('#stepCard #next').count(), 1);
+  assert.equal(await page.locator('#back').innerText(), 'Step back');
+  assert.equal(await page.locator('#next').innerText(), 'Step forward');
+  assert.equal(await page.locator('#skip').innerText(), 'Finish');
+  const step = await page.locator('#stepCard').boundingBox();
+  const code = await page.locator('#codeCard').boundingBox();
+  assert.ok(step.y + step.height <= code.y, 'above the code');
+  assert.ok(Math.abs(step.x - code.x) < 2 && Math.abs(step.width - code.width) < 2, 'same column');
+  await page.uncheck('#showCode');
+  assert.equal(await page.locator('#stepCard').isVisible(), false, 'hidden with the code');
   await page.ctx.close();
 });
 
-test('code: the OCR ERL and procedural listings fit as well, and the called function uses the same size', async () => {
-  for (const q of ['lang=ocr&style=oop', 'lang=ocr&style=procedural', 'lang=python&style=procedural']) {
-    const page = await openWide(`impl=circular&code=on&${q}`, 1300);
+test('stepping card: on a narrow screen it follows the visual, above the code', async () => {
+  const page = await openWide('ds=stack&code=on', 700);
+  const a = await page.locator('section.card').first().boundingBox();
+  const s2 = await page.locator('#stepCard').boundingBox();
+  const c2 = await page.locator('#codeCard').boundingBox();
+  assert.ok(s2.y >= a.y + a.height - 1 && c2.y >= s2.y + s2.height - 1);
+  await page.ctx.close();
+});
+
+/* ---------- code size is a setting, not automatic ---------- */
+test('code size: a setting for the code and the watch window, remembered, and not changed by resizing', async () => {
+  const page = await openWide('impl=circular&code=on&lang=python&style=oop', 1500);
+  const px = (sel) => page.locator(sel).first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  await page.click('[data-op="enqueue"]');                           // so that the watch window has rows
+  assert.ok((await px('#watch .wrow')) >= 16, `watch window text is not small: ${await px('#watch .wrow')}`);
+  assert.equal(await px('#code'), await px('#watch .wrow'), 'the code and the watch window share the size');
+
+  const sizes = {};
+  for (const v of ['s', 'm', 'l', 'xl']) {
+    await page.selectOption('#codeSize', v);
+    sizes[v] = await px('#code');
+    assert.equal(await px('#watch .wrow'), sizes[v]);
+  }
+  assert.ok(sizes.s < sizes.m && sizes.m < sizes.l && sizes.l < sizes.xl, JSON.stringify(sizes));
+
+  // resizing the panel does not change the size
+  await page.selectOption('#codeSize', 'm');
+  const before = await px('#code');
+  await page.focus('#divider');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft');
+  assert.equal(await px('#code'), before);
+
+  await page.selectOption('#codeSize', 'l');
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await page.locator('#codeSize').inputValue(), 'l', 'remembered');
+  assert.equal(await px('#code'), sizes.l);
+  await page.ctx.close();
+});
+
+test('code size: ?codesize= fixes it and hides the control', async () => {
+  const page = await open('codesize=xl&code=on');
+  assert.equal(await page.locator('#codeSizeWrap').isVisible(), false);
+  assert.equal(await page.locator('#code').evaluate((e) => getComputedStyle(e).fontSize), '25.6px');
+  await page.ctx.close();
+});
+
+test('code: at the default size every listing fits without sideways scrolling, and the called function matches', async () => {
+  for (const q of ['lang=python&style=oop', 'lang=ocr&style=oop', 'lang=ocr&style=procedural', 'lang=python&style=procedural']) {
+    const page = await openWide(`impl=circular&code=on&${q}`, 1400);
     for (const k of ['enqueue', 'dequeue', 'setup']) {
       await page.click(`#tabs button:has-text("${k}")`);
       assert.ok(await page.locator('#code').evaluate((e) => e.scrollWidth - e.clientWidth) <= 1, `${q} ${k}`);
