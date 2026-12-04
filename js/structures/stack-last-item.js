@@ -31,7 +31,7 @@ const lines = {
     { id: 'ret',   ind: 1, py: 'return {top} == -1',            ocr: 'return {top} == -1' }
   ],
   isFull: [
-    { id: 'ret',   ind: 1, py: 'return {top} == {size} - 1',    ocr: 'return {top} == {size} - 1' }
+    { id: 'ret',   ind: 1, py: 'return {top} == {max_size} - 1',    ocr: 'return {top} == maxSize - 1' }
   ]
 };
 
@@ -94,7 +94,7 @@ function* isEmpty(S) {
 function* isFull(S) {
   yield { line: 'def', msg: 'Call isFull(). It reports whether there is any room left.' };
   const r = S.top === S.size - 1;
-  yield { line: 'ret', msg: `top is ${S.top} and size - 1 is ${S.size - 1}. Are they equal? ${r ? 'Yes' : 'No'}, so the answer is ${r ? 'true' : 'false'}.` };
+  yield { line: 'ret', msg: `top is ${S.top} and max_size - 1 is ${S.size - 1}. Are they equal? ${r ? 'Yes' : 'No'}, so the answer is ${r ? 'true' : 'false'}.` };
   return { msg: r ? 'The stack is full.' : 'The stack has room.', ret: r };
 }
 

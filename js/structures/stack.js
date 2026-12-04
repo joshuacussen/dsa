@@ -24,5 +24,5 @@ export const stack = {
   opMeta: OP_META,
   conventions: { 'last-item': lastItem, 'next-free': nextFree },
   createView: (stage) => new StackView(stage),
-  vars: (S) => [['top', S.top], ['size', S.size]]
+  vars: (S) => [['top', S.top], ['max_size', S.size]]
 };

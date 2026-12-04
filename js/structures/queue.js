@@ -19,5 +19,5 @@ export const queue = {
   opMeta: OP_META,
   conventions: { 'last-item': lastItem, 'next-free': nextFree },
   createView: (stage) => new QueueView(stage, { circular: true }),
-  vars: (S) => [['front', S.front], ['rear', S.rear], ['length', S.length], ['size', S.size]]
+  vars: (S) => [['front', S.front], ['rear', S.rear], ['length', S.length], ['max_size', S.size]]
 };

@@ -24,17 +24,17 @@ export function makeSetup(start) {
     if (lang === 'py' && style === 'oop') {
       return [
         { ind: 0, text: 'class Stack:' },
-        { ind: 1, text: 'def __init__(self, size):' },
-        { ind: 2, text: 'self.size = size' },
-        { ind: 2, text: 'self.items = [None] * size' },
+        { ind: 1, text: 'def __init__(self, max_size):' },
+        { ind: 2, text: 'self.max_size = max_size' },
+        { ind: 2, text: 'self.items = [None] * max_size' },
         { ind: 2, text: `self.top = ${start}` },
         { ind: 0, text: `my_stack = Stack(${n})` }
       ];
     }
     if (lang === 'py') {
       return [
-        { ind: 0, text: `size = ${n}` },
-        { ind: 0, text: 'items = [None] * size' },
+        { ind: 0, text: `max_size = ${n}` },
+        { ind: 0, text: 'items = [None] * max_size' },
         { ind: 0, text: `top = ${start}` }
       ];
     }
@@ -43,9 +43,9 @@ export function makeSetup(start) {
         { ind: 0, text: 'class Stack' },
         { ind: 1, text: `private array items[${n}]` },
         { ind: 1, text: 'private top' },
-        { ind: 1, text: 'private size' },
+        { ind: 1, text: 'private maxSize' },
         { ind: 1, text: 'public procedure new()' },
-        { ind: 2, text: `size = ${n}` },
+        { ind: 2, text: `maxSize = ${n}` },
         { ind: 2, text: `top = ${start}` },
         { ind: 1, text: 'endprocedure' },
         { ind: 0, text: 'endclass' },
@@ -53,7 +53,7 @@ export function makeSetup(start) {
       ];
     }
     return [
-      { ind: 0, text: `global size = ${n}` },
+      { ind: 0, text: `global maxSize = ${n}` },
       { ind: 0, text: `global array items[${n}]` },
       { ind: 0, text: `global top = ${start}` }
     ];

@@ -31,9 +31,9 @@ export function makeSetupFor({ rearStart, circular }) {
     if (lang === 'py' && style === 'oop') {
       return [
         { ind: 0, text: 'class Queue:' },
-        { ind: 1, text: 'def __init__(self, size):' },
-        { ind: 2, text: 'self.size = size' },
-        { ind: 2, text: 'self.items = [None] * size' },
+        { ind: 1, text: 'def __init__(self, max_size):' },
+        { ind: 2, text: 'self.max_size = max_size' },
+        { ind: 2, text: 'self.items = [None] * max_size' },
         { ind: 2, text: 'self.front = 0' },
         { ind: 2, text: `self.rear = ${rearStart}` },
         ...len('self.length = 0', 2),
@@ -42,8 +42,8 @@ export function makeSetupFor({ rearStart, circular }) {
     }
     if (lang === 'py') {
       return [
-        { ind: 0, text: `size = ${n}` },
-        { ind: 0, text: 'items = [None] * size' },
+        { ind: 0, text: `max_size = ${n}` },
+        { ind: 0, text: 'items = [None] * max_size' },
         { ind: 0, text: 'front = 0' },
         { ind: 0, text: `rear = ${rearStart}` },
         ...len('length = 0', 0)
@@ -56,9 +56,9 @@ export function makeSetupFor({ rearStart, circular }) {
         { ind: 1, text: 'private front' },
         { ind: 1, text: 'private rear' },
         ...len('private length', 1),
-        { ind: 1, text: 'private size' },
+        { ind: 1, text: 'private maxSize' },
         { ind: 1, text: 'public procedure new()' },
-        { ind: 2, text: `size = ${n}` },
+        { ind: 2, text: `maxSize = ${n}` },
         { ind: 2, text: 'front = 0' },
         { ind: 2, text: `rear = ${rearStart}` },
         ...len('length = 0', 2),
@@ -68,7 +68,7 @@ export function makeSetupFor({ rearStart, circular }) {
       ];
     }
     return [
-      { ind: 0, text: `global size = ${n}` },
+      { ind: 0, text: `global maxSize = ${n}` },
       { ind: 0, text: `global array items[${n}]` },
       { ind: 0, text: 'global front = 0' },
       { ind: 0, text: `global rear = ${rearStart}` },
@@ -86,7 +86,7 @@ export const sharedLines = {
     { id: 'raise', ind: 2, ...RAISE('Queue underflow') },
     { id: 'endif', ind: 1, py: null,                                   ocr: 'endif' },
     { id: 'read',  ind: 1, py: 'value = {items}[{front}]',             ocr: 'value = {items}[{front}]' },
-    { id: 'front', ind: 1, py: '{front} = ({front} + 1) % {size}',     ocr: '{front} = ({front} + 1) MOD {size}' },
+    { id: 'front', ind: 1, py: '{front} = ({front} + 1) % {max_size}',     ocr: '{front} = ({front} + 1) MOD maxSize' },
     { id: 'dec',   ind: 1, py: '{length} = {length} - 1',              ocr: '{length} = {length} - 1' },
     { id: 'ret',   ind: 1, py: 'return value',                         ocr: 'return value' }
   ],
@@ -100,7 +100,7 @@ export const sharedLines = {
     { id: 'ret',   ind: 1, py: 'return {length} == 0',                 ocr: 'return {length} == 0' }
   ],
   isFull: [
-    { id: 'ret',   ind: 1, py: 'return {length} == {size}',            ocr: 'return {length} == {size}' }
+    { id: 'ret',   ind: 1, py: 'return {length} == {max_size}',            ocr: 'return {length} == maxSize' }
   ]
 };
 
@@ -156,7 +156,7 @@ export function* isEmpty(S) {
 export function* isFull(S) {
   yield { line: 'def', msg: 'Call isFull(). It reports whether there is any room left.' };
   const r = S.length === S.size;
-  yield { line: 'ret', msg: `length is ${S.length} and size is ${S.size}. Are they equal? ${r ? 'Yes' : 'No'}, so the answer is ${r ? 'true' : 'false'}.` };
+  yield { line: 'ret', msg: `length is ${S.length} and max_size is ${S.size}. Are they equal? ${r ? 'Yes' : 'No'}, so the answer is ${r ? 'true' : 'false'}.` };
   return { msg: r ? 'The queue is full.' : 'The queue has room.', ret: r };
 }
 

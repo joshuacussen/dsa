@@ -81,7 +81,7 @@ test('stack: fills, overflows, empties, underflows', async () => {
   for (let i = 0; i < 6; i++) await finishOp(page, 'pop');
   await finishOp(page, 'pop');
   assert.equal(await msg(page), 'Exception: Stack underflow');
-  assert.deepEqual(await chips(page), { top: '-1', size: '6' });
+  assert.deepEqual(await chips(page), { top: '-1', max_size: '6' });
   await page.ctx.close();
 });
 
@@ -95,7 +95,7 @@ test('queue: first in, first out, and the queue wraps round the array', async ()
   assert.equal(await msg(page), 'Dequeued a.');           // first in, first out
   await finishOp(page, 'dequeue');
   await finishOp(page, 'enqueue', 'd');                    // wraps into slot 0
-  assert.deepEqual(await chips(page), { front: '2', rear: '0', length: '2', size: '3' });
+  assert.deepEqual(await chips(page), { front: '2', rear: '0', length: '2', max_size: '3' });
   assert.equal(await page.locator('.qslot .box').nth(0).innerText(), 'd');
   assert.deepEqual(await live(page), ['d', 'c']);       // left to right: slot 0 then slot 2
   await finishOp(page, 'dequeue'); await finishOp(page, 'dequeue');
@@ -148,7 +148,7 @@ for (const [ds, add, conv, firstLine] of [
 test('queue code: Python OOP uses self., MOD appears only in OCR, procedural declares globals', async () => {
   let page = await open('ds=queue&rear=last-item&lang=python&style=oop&code=on');
   let code = await page.locator('#code').innerText();
-  assert.match(code, /self\.rear = \(self\.rear \+ 1\) % self\.size/);
+  assert.match(code, /self\.rear = \(self\.rear \+ 1\) % self\.max_size/);
   await page.ctx.close();
 
   page = await open('ds=queue&rear=last-item&lang=python&style=procedural&code=on');
@@ -160,7 +160,7 @@ test('queue code: Python OOP uses self., MOD appears only in OCR, procedural dec
 
   page = await open('ds=queue&rear=next-free&lang=ocr&style=procedural&code=on');
   code = await page.locator('#code').innerText();
-  assert.match(code, /rear = \(rear \+ 1\) MOD size/);
+  assert.match(code, /rear = \(rear \+ 1\) MOD maxSize/);
   assert.doesNotMatch(code, /%/);
   await page.ctx.close();
 });
@@ -214,7 +214,7 @@ test('?rear= locks the queue convention and hides its control; ?top= does not af
   const page = await open('ds=queue&rear=next-free&top=last-item');
   assert.equal(await page.locator('#pointerWrap').isVisible(), false);
   await finishOp(page, 'enqueue', '1');
-  assert.deepEqual(await chips(page), { front: '0', rear: '1', length: '1', size: '6' });
+  assert.deepEqual(await chips(page), { front: '0', rear: '1', length: '1', max_size: '6' });
   await page.ctx.close();
 });
 
@@ -351,7 +351,7 @@ for (const pointer of ['last-item', 'next-free']) {
     assert.match(await msg(page), /full/);
     await finishOp(page, 'enqueue', 'd');
     assert.equal(await msg(page), 'Exception: Queue overflow');
-    assert.deepEqual(Object.keys(await chips(page)), ['front', 'rear', 'size'], 'no length variable');
+    assert.deepEqual(Object.keys(await chips(page)), ['front', 'rear', 'max_size'], 'no length variable');
     assert.deepEqual(page.errors, []);
     await page.ctx.close();
   });
@@ -418,4 +418,39 @@ test('linear queue with reset: dequeue calls isEmpty() a second time, from the s
   assert.ok(titles.some((t) => /called from line 2$/i.test(t)), 'first call, from line 2');
   assert.ok(titles.some((t) => /called from line 6$/i.test(t)), `second call, from line 6: ${titles}`);
   await page.ctx.close();
+});
+
+/* ---------- naming: the capacity is max_size (maxSize in OCR pseudocode) ---------- */
+test('the capacity is called max_size in Python and maxSize in OCR, everywhere it appears', async () => {
+  for (const [query, namePattern, chip] of [
+    ['lang=python&style=oop', /self\.max_size/, 'max_size'],
+    ['lang=python&style=procedural', /max_size = 6/, 'max_size'],
+    ['lang=ocr&style=oop', /maxSize/, 'maxSize'],
+    ['lang=ocr&style=procedural', /global maxSize = 6/, 'maxSize']
+  ]) {
+    for (const ds of ['stack', 'queue']) {
+      const page = await open(`ds=${ds}&code=on&${query}`);
+      await page.click('[data-view="setup"]');
+      const setup = await page.locator('#code').innerText();
+      assert.match(setup, namePattern, `${ds} ${query}`);
+      // no bare "size" left, except as part of max_size / maxSize, "Size" or a constructor argument
+      assert.doesNotMatch(setup.replace(/max_size|maxSize/g, ''), /\bsize\b/, `${ds} ${query}: ${setup}`);
+      assert.ok(Object.keys(await chips(page)).includes(chip), `chip ${chip} for ${ds} ${query}`);
+      await page.ctx.close();
+    }
+  }
+});
+
+test('operation listings never use a bare size', async () => {
+  for (const [ds, ops] of [['stack', ['push', 'isFull']], ['queue', ['enqueue', 'dequeue', 'isFull']]]) {
+    for (const lang of ['python', 'ocr']) {
+      const page = await open(`ds=${ds}&code=on&lang=${lang}`);
+      for (const k of ops) {
+        await page.click(`#tabs [data-view="${k}"]`);
+        const code = await page.locator('#code').innerText();
+        assert.doesNotMatch(code.replace(/max_size|maxSize/g, ''), /\bsize\b/, `${ds}/${k}/${lang}`);
+      }
+      await page.ctx.close();
+    }
+  }
 });

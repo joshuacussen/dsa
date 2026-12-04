@@ -1,6 +1,6 @@
 /* Turns an operation's listing into code for the chosen language and style.
 
-   Listings are written once per convention using tokens such as {top}, {items}, {size}.
+   Listings are written once per convention using tokens such as {top}, {items}, {max_size}.
    Here those tokens are expanded, the function header is added, and the result is
    coloured. Python OOP gets "self." in front of attributes; everything else uses
    plain names. */

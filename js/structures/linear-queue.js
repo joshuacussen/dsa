@@ -22,18 +22,18 @@ const POINTERS = {
     start: -1,
     isEmpty: (S) => S.rear < S.front,
     isFull: (S) => S.rear === S.size - 1,
-    emptyPy: '{rear} < {front}', fullPy: '{rear} == {size} - 1',
+    emptyPy: '{rear} < {front}', fullPy: '{rear} == {max_size} - 1', fullOcr: '{rear} == maxSize - 1',
     emptyWhy: (S) => `rear is ${S.rear} and front is ${S.front}. Has rear fallen behind front? ${S.rear < S.front ? 'Yes' : 'No'}`,
-    fullWhy: (S) => `rear is ${S.rear} and size - 1 is ${S.size - 1}. Are they equal? ${S.rear === S.size - 1 ? 'Yes' : 'No'}`,
+    fullWhy: (S) => `rear is ${S.rear} and max_size - 1 is ${S.size - 1}. Are they equal? ${S.rear === S.size - 1 ? 'Yes' : 'No'}`,
     live: (S, i) => i >= S.front && i <= S.rear
   },
   'next-free': {
     start: 0,
     isEmpty: (S) => S.front === S.rear,
     isFull: (S) => S.rear === S.size,
-    emptyPy: '{front} == {rear}', fullPy: '{rear} == {size}',
+    emptyPy: '{front} == {rear}', fullPy: '{rear} == {max_size}', fullOcr: '{rear} == maxSize',
     emptyWhy: (S) => `front is ${S.front} and rear is ${S.rear}. Are they equal? ${S.front === S.rear ? 'Yes' : 'No'}`,
-    fullWhy: (S) => `rear is ${S.rear} and size is ${S.size}. Are they equal? ${S.rear === S.size ? 'Yes' : 'No'}`,
+    fullWhy: (S) => `rear is ${S.rear} and max_size is ${S.size}. Are they equal? ${S.rear === S.size ? 'Yes' : 'No'}`,
     live: (S, i) => i >= S.front && i < S.rear
   }
 };
@@ -85,7 +85,7 @@ function build(pointer, empty) {
       { id: 'ret',   ind: 1, py: 'return {items}[{front}]', ocr: 'return {items}[{front}]' }
     ],
     isEmpty: [{ id: 'ret', ind: 1, py: `return ${P.emptyPy}`, ocr: `return ${P.emptyPy}` }],
-    isFull:  [{ id: 'ret', ind: 1, py: `return ${P.fullPy}`, ocr: `return ${P.fullPy}` }]
+    isFull:  [{ id: 'ret', ind: 1, py: `return ${P.fullPy}`, ocr: `return ${P.fullOcr}` }]
   };
 
   /* ---------- generators ---------- */
@@ -235,5 +235,5 @@ export const linearQueue = {
     choices: [['keep', 'carry on'], ['reset', 'reset the pointers']]
   }],
   createView: (stage) => new QueueView(stage, { circular: false }),
-  vars: (S) => [['front', S.front], ['rear', S.rear], ['size', S.size]]
+  vars: (S) => [['front', S.front], ['rear', S.rear], ['max_size', S.size]]
 };

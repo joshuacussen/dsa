@@ -14,7 +14,7 @@ const lines = {
     { id: 'raise', ind: 2, ...RAISE('Queue overflow') },
     { id: 'endif', ind: 1, py: null,                                  ocr: 'endif' },
     { id: 'set',   ind: 1, py: '{items}[{rear}] = value',             ocr: '{items}[{rear}] = value' },
-    { id: 'rear',  ind: 1, py: '{rear} = ({rear} + 1) % {size}',      ocr: '{rear} = ({rear} + 1) MOD {size}' },
+    { id: 'rear',  ind: 1, py: '{rear} = ({rear} + 1) % {max_size}',      ocr: '{rear} = ({rear} + 1) MOD maxSize' },
     { id: 'inc',   ind: 1, py: '{length} = {length} + 1',             ocr: '{length} = {length} + 1' }
   ],
   ...sharedLines

@@ -1,4 +1,4 @@
-/* Stack where top is the index of the next free slot (0 when empty, size when full).
+/* Stack where top is the index of the next free slot (0 when empty, max_size when full).
    Push: store, then move top up. Pop: move top down, then read.
    Errors are raised as exceptions, so the operation stops at that line. */
 
@@ -31,7 +31,7 @@ const lines = {
     { id: 'ret',   ind: 1, py: 'return {top} == 0',        ocr: 'return {top} == 0' }
   ],
   isFull: [
-    { id: 'ret',   ind: 1, py: 'return {top} == {size}',   ocr: 'return {top} == {size}' }
+    { id: 'ret',   ind: 1, py: 'return {top} == {max_size}',   ocr: 'return {top} == maxSize' }
   ]
 };
 
@@ -94,7 +94,7 @@ function* isEmpty(S) {
 function* isFull(S) {
   yield { line: 'def', msg: 'Call isFull(). It reports whether there is any room left.' };
   const r = S.top === S.size;
-  yield { line: 'ret', msg: `top is ${S.top} and size is ${S.size}. Are they equal? ${r ? 'Yes' : 'No'}, so the answer is ${r ? 'true' : 'false'}.` };
+  yield { line: 'ret', msg: `top is ${S.top} and max_size is ${S.size}. Are they equal? ${r ? 'Yes' : 'No'}, so the answer is ${r ? 'true' : 'false'}.` };
   return { msg: r ? 'The stack is full.' : 'The stack has room.', ret: r };
 }
 
