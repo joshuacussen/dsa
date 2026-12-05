@@ -528,8 +528,8 @@ function setup(lang, style) {
 
 /* The matrix under the tree: a header row and column of node numbers and values, then a 0 or 1 in every cell. */
 const C = 30, HW = 70;
-function drawMatrix({ g, S, hl, top }) {
-  const M = S.matrixState, h = S.mhl;
+function drawMatrix({ g, S }) {
+  const M = S.matrixState, h = S.mhl, top = 0;
   const x0 = HW, y0 = top + 46;
   for (let j = 0; j < M.size; j++) {
     const x = x0 + j * C;
@@ -549,11 +549,12 @@ function drawMatrix({ g, S, hl, top }) {
       g.text(x0 + j * C + C / 2 - 1, y + C / 2 - 1, one ? 1 : 0, 'mnum' + (one ? ' one' : ''));
     }
   }
+  return { w: x0 + M.size * C };
 }
 
 /** Draws the matrix tree: the tree as circles (worked out from the matrix) with the matrix under it. */
 class MatrixTreeView {
-  constructor(stage) { this.view = new TreeView(stage, { below: drawMatrix }); }
+  constructor(stage) { this.view = new TreeView(stage, { data: drawMatrix }); }
   build(size) { this.view.build(size); }
   render(S, convention, hl, opts) {
     const nodes = {};

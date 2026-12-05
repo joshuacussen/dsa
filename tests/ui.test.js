@@ -1576,3 +1576,19 @@ test('trees: the setup tab shows the Stack class with the iterative traversals',
   assert.match(await page.locator('#code').innerText(), /class Stack:[\s\S]*def is_empty\(self\):[\s\S]*class Node:/);
   await page.ctx.close();
 });
+
+for (const impl of ['bstarray', 'bstmatrix']) {
+  test(`${impl}: the storage has its own area that stays put as the tree grows deeper`, async () => {
+    const page = await open(`ds=tree&impl=${impl}&anim=off`);
+    const cell = () => page.locator('#stage .treedata .tcell, #stage .treedata .mcell').first().boundingBox();
+    const area = () => page.locator('#stage .treedata').boundingBox();
+    await buildTree(page, ['50']);
+    const [c0, a0] = [await cell(), await area()];
+    await buildTree(page, ['40', '30', '20', '10', '5', '1']);           // seven levels
+    const [c1, a1] = [await cell(), await area()];
+    assert.equal(a1.y, a0.y, 'the area does not move down the page');
+    assert.deepEqual([c1.x, c1.y, c1.width], [c0.x, c0.y, c0.width], 'the first cell keeps its place and size');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  });
+}

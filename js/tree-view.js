@@ -1,9 +1,14 @@
-/* Draws a binary tree in an SVG stage, with the same tree as an array underneath.
+/* Draws a binary tree in an SVG stage, and the data it is stored in (an array or an adjacency matrix)
+   in a second stage underneath.
 
    Nodes are spread left to right in in-order (smallest on the left), one slot each, and a level
    down is a row down, so the drawing is only as wide as the tree has nodes however deep it goes.
-   Inserting or deleting can move nodes along (animated). The array under it (array tree only) uses the
-   usual numbering: the root is index 0 and the node at index i has its children at 2i+1 and 2i+2.
+   Inserting or deleting can move nodes along (animated).
+
+   The two parts are kept apart so that the data never moves: the tree's area keeps the same shape
+   (a deeper or wider tree is drawn smaller inside it), and the data has its own area with fixed cells,
+   so a slot or a matrix cell stays in the same place on the page whatever the tree does.
+   drawArray draws the array (root at index 0, children of index i at 2i+1 and 2i+2).
 
    It knows the shape of the state (S.root, S.nodes, S.fresh, S.visited, S.output) but nothing about
    how operations work. Same interface as the other views: build(size) and render(S, convention, hl,
@@ -12,25 +17,45 @@
 import { SvgStage } from './svg-stage.js';
 
 const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 72, R = 21, CELL_H = 34, PER_ROW = 16;
+// the tree's area when there is a data area under it: room for five levels at full size, then it scales down
+// (its top left corner is fixed just outside where the root is drawn, so a tree never slides about inside it)
+const TREE_X = SLOT_W / 2 - R - 14, TREE_Y = ROW_Y - R - 14, TREE_W = W + 40, TREE_H = 4 * ROW_Y + 2 * R + 40;
+
+/** The array under the tree, 16 slots to a row (more slots add rows below, so a slot never moves). */
+export function drawArray({ g, S, hl, pos }) {
+  const byIdx = new Map([...pos].map(([id, p]) => [p.idx, id]));
+  for (let i = 0; i < S.size; i++) {
+    const x = (i % PER_ROW) * SLOT_W, y = Math.floor(i / PER_ROW) * (CELL_H + 22);
+    const id = byIdx.get(i);
+    const grp = g.group('tcell' + ((id !== undefined && hl === id) || S.hlSlot === i ? ' hl' : '') + (id === undefined ? ' empty' : ''));
+    grp.appendChild(g.rect(x + 2, y + 14, SLOT_W - 4, CELL_H, 'cellbox'));
+    grp.appendChild(g.text(x + SLOT_W / 2, y + 6, i, 'idx'));
+    if (id !== undefined) grp.appendChild(g.text(x + SLOT_W / 2, y + 14 + CELL_H / 2, S.nodes[id].data, 'val'));
+  }
+  return { w: W };            // always the full width of a row, so the cells stay the same size
+}
 
 // node objects (opts.objects): a left pointer, the data and a right pointer, joined by arrows
 const O_SLOT = 84, O_W = 16 * O_SLOT, O_ROW = 88, O_H = 34, O_PTR = 20, O_DATA = 40, O_NODE = 2 * O_PTR + O_DATA, O_ROOT_GAP = 52;
 
 export class TreeView {
-  /** `below({ g, S, hl, top })` draws something under the tree in place of the array (used for the matrix). */
-  constructor(stage, { objects = false, below = null } = {}) {
+  /** `data({ g, S, hl, pos })` draws the storage (drawArray, or the matrix) in its own area under the tree,
+      from (0, 0), and returns { w }, the width it always takes. */
+  constructor(stage, { objects = false, data = null } = {}) {
     this.objects = objects;
-    this.below = below;
-    stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>';
+    this.data = data;
+    stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>'
+      + (data ? '<div class="treedata"></div>' : '');
     this.note = stage.querySelector('.floor');
     this.out = stage.querySelector('.outvals');
     this.box = stage.querySelector('.output');
     this.stage = new SvgStage(stage);
     stage.insertBefore(this.stage.svg, this.note);
+    if (data) this.dataStage = new SvgStage(stage.querySelector('.treedata'), { maxScale: 1 });
     this.prev = null;
   }
 
-  build() { this.stage.clear(); this.prev = null; }
+  build() { this.stage.clear(); if (this.dataStage) this.dataStage.clear(); this.prev = null; }
 
   /** Where each node in the tree sits: id -> { idx, depth, x, y }. The top row is kept free for a node still being built. */
   layout(S) {
@@ -120,6 +145,14 @@ export class TreeView {
     g.morph({ nodes, arrows, prev, from, box, ms: opts.animate });
   }
 
+  /** Widen or heighten a viewBox to the tree area's fixed shape, so the area keeps its size on the page and a
+      big tree is drawn smaller instead (the extra room goes on the right and at the bottom). */
+  fixedShape(b) {
+    const ratio = TREE_H / TREE_W;
+    const w = Math.max(TREE_W, b.x + b.w - TREE_X), h = Math.max(TREE_H, b.y + b.h - TREE_Y);
+    return h / w > ratio ? { x: TREE_X, y: TREE_Y, w: h / ratio, h } : { x: TREE_X, y: TREE_Y, w, h: w * ratio };
+  }
+
   render(S, convention, hl, opts = {}) {
     if (this.objects) return this.renderObjects(S, hl, opts);
     const g = this.stage;
@@ -157,26 +190,18 @@ export class TreeView {
       nodes.set(id, { el: grp, x: p.x, y: p.y });
     }
 
-    if (this.below) this.below({ g, S, hl, top: levels * ROW_Y + R + 34 });
-    else {
-    // the same tree as an array
-    const count = S.size;
-    const byIdx = new Map([...pos].map(([id, p]) => [p.idx, id]));
-    const top = levels * ROW_Y + R + 34;
-    for (let i = 0; i < count; i++) {
-      const x = (i % PER_ROW) * SLOT_W, y = top + Math.floor(i / PER_ROW) * (CELL_H + 22);
-      const id = byIdx.get(i);
-      const grp = g.group('tcell' + (id !== undefined && hl === id || S.hlSlot === i ? ' hl' : '') + (id === undefined ? ' empty' : ''));
-      const r = g.rect(x + 2, y + 14, SLOT_W - 4, CELL_H, 'cellbox');
-      grp.appendChild(r);
-      grp.appendChild(g.text(x + SLOT_W / 2, y + 6, i, 'idx'));
-      if (id !== undefined) grp.appendChild(g.text(x + SLOT_W / 2, y + 14 + CELL_H / 2, S.nodes[id].data, 'val'));
-      nodes.set('c' + i, { el: grp, x, y });
-    }
+    // the storage, in its own area: drawn afresh each time (its cells never move, so there is nothing to animate)
+    if (this.data) {
+      const d = this.dataStage;
+      d.clear();
+      const { w } = this.data({ g: d, S, hl, pos });
+      const e = d.extent || { y1: 0, y2: 0 };
+      d.setView({ x: -d.padding, y: e.y1 - d.padding, w: w + 2 * d.padding, h: e.y2 - e.y1 + 2 * d.padding });
     }
 
     const from = g.settled;
-    const box = g.fit({ minWidth: W + 40, minHeight: 3 * ROW_Y + 120, defer: true, align: 'start' });
+    const box = this.data ? this.fixedShape(g.fit({ defer: true, align: 'start' }))
+      : g.fit({ minWidth: W + 40, minHeight: 3 * ROW_Y + 120, defer: true, align: 'start' });
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, edges);
     this.finish(S, opts, { nodes, arrows: edges, prev, from, box });

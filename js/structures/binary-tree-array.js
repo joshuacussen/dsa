@@ -10,7 +10,7 @@
 
 import { RAISE } from './stack-shared.js';
 import { call, raise } from './call.js';
-import { TreeView } from '../tree-view.js';
+import { TreeView, drawArray } from '../tree-view.js';
 import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, withStack, treeDescriptor } from './tree-shared.js';
 
 const SIZE = 31;          // the starting size: five levels
@@ -462,7 +462,7 @@ function setup(lang, style) {
 
 /** Draws the array as the same picture as the node-based tree, by describing it in that view's terms. */
 class ArrayTreeView {
-  constructor(stage) { this.view = new TreeView(stage); }
+  constructor(stage) { this.view = new TreeView(stage, { data: drawArray }); }
   build(size) { this.view.build(size); }
   render(S, convention, hl, opts) {
     const nodes = {};
