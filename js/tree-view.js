@@ -17,8 +17,10 @@ const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 72, R = 21, CELL_H = 34, PER_ROW = 1
 const O_SLOT = 84, O_W = 16 * O_SLOT, O_ROW = 88, O_H = 34, O_PTR = 20, O_DATA = 40, O_NODE = 2 * O_PTR + O_DATA, O_ROOT_GAP = 52;
 
 export class TreeView {
-  constructor(stage, { objects = false } = {}) {
+  /** `below({ g, S, hl, top })` draws something under the tree in place of the array (used for the matrix). */
+  constructor(stage, { objects = false, below = null } = {}) {
     this.objects = objects;
+    this.below = below;
     stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>';
     this.note = stage.querySelector('.floor');
     this.out = stage.querySelector('.outvals');
@@ -155,6 +157,8 @@ export class TreeView {
       nodes.set(id, { el: grp, x: p.x, y: p.y });
     }
 
+    if (this.below) this.below({ g, S, hl, top: levels * ROW_Y + R + 34 });
+    else {
     // the same tree as an array
     const count = S.size;
     const byIdx = new Map([...pos].map(([id, p]) => [p.idx, id]));
@@ -168,6 +172,7 @@ export class TreeView {
       grp.appendChild(g.text(x + SLOT_W / 2, y + 6, i, 'idx'));
       if (id !== undefined) grp.appendChild(g.text(x + SLOT_W / 2, y + 14 + CELL_H / 2, S.nodes[id].data, 'val'));
       nodes.set('c' + i, { el: grp, x, y });
+    }
     }
 
     const from = g.settled;

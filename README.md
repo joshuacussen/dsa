@@ -26,7 +26,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | Option | Effect |
 |---|---|
 | `?ds=stack`, `?ds=queue` or `?ds=tree` | Which structure to show (hides the navigation) |
-| `?impl=array` or `?impl=linked` (stack), `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue), `?ds=tree` or `?impl=bst` (binary search tree, node objects) or `?ds=tree&impl=bstarray` (binary search tree, array) | Which implementation (hides the selector). Alone, it also picks the structure |
+| `?impl=array` or `?impl=linked` (stack), `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue), `?ds=tree` or `?impl=bst` (binary search tree, node objects) `?ds=tree&impl=bstarray` (binary search tree, array) or `?ds=tree&impl=bstmatrix` (binary search tree, adjacency matrix) | Which implementation (hides the selector). Alone, it also picks the structure |
 | `?top=last-item` or `?top=next-free` | Which convention the stack's `top` uses |
 | `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |
 | `?empty=keep` or `?empty=reset` | Linear queue: whether the pointers go back to the start when it empties |

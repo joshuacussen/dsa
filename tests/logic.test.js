@@ -805,3 +805,88 @@ test('binary tree delete: the three cases do what the listing says', () => {
   assert.equal(A.items[0], '60');
   assert.equal(A.items[5], null, 'the old slot of 60 is emptied');
 });
+
+/* ---------- binary tree stored as an adjacency matrix ---------- */
+const mconv = structures.tree.implementations.bstmatrix.conventions.default;
+const mArg = (S, key) => (['preOrder', 'inOrder', 'postOrder'].includes(key) ? S.root : undefined);
+const mTop = (S, key) => run(mconv.ops[key], S, mArg(S, key));
+
+test('matrix binary tree matches the reference model: insert, search, delete and every traversal', () => {
+  const next = rng(4242);
+  for (let round = 0; round < 6; round++) {
+    const S = mconv.init();
+    let model = [];
+    for (let step = 0; step < 90; step++) {
+      const v = String(Math.floor(next() * 30) + 1);
+      const r = next();
+      if (r < 0.45) {
+        const { result } = run(mconv.ops.insert, S, v);
+        if (model.length < S.size) { assert.ok(!result.error, `insert ${v}`); model.push(Number(v)); } else assert.ok(result.error);
+      } else if (r < 0.6) {
+        assert.equal(run(mconv.ops.search, S, v).result.ret, model.includes(Number(v)), `search ${v}`);
+      } else if (r < 0.8) {
+        const at = model.indexOf(Number(v));
+        assert.equal(run(mconv.ops.delete, S, v).result.ret, at >= 0, `delete ${v}`);
+        if (at >= 0) model.splice(at, 1);
+      } else {
+        const sorted = [...model].sort((a, b) => a - b);
+        for (const k of ['inOrder', 'inOrderIter']) { mTop(S, k); assert.deepEqual(S.output.map(Number), sorted, k); }
+        mTop(S, 'preOrder'); const pre = [...S.output];
+        mTop(S, 'preOrderIter'); assert.deepEqual(S.output, pre, 'pre-order matches');
+        mTop(S, 'postOrder'); const post = [...S.output];
+        mTop(S, 'postOrderIter'); assert.deepEqual(S.output, post, 'post-order matches');
+        assert.equal(pre.length, model.length);
+      }
+    }
+  }
+});
+
+test('matrix binary tree: edges are 1s from parent to child, the root is the first node, and a full matrix raises', () => {
+  const S = mconv.init();
+  for (const v of ['50', '30', '70']) run(mconv.ops.insert, S, v);
+  assert.equal(S.root, 0);
+  assert.equal(S.matrix[0][1], 1);
+  assert.equal(S.matrix[0][2], 1);
+  assert.equal(S.matrix.flat().filter((x) => x === 1).length, 2);
+  run(mconv.ops.delete, S, '30');
+  assert.equal(S.matrix[0][1], 0);
+  assert.equal(S.values[1], null);
+  run(mconv.ops.insert, S, '20');                           // reuses the freed node number 1
+  assert.equal(S.values[1], '20');
+  const T = mconv.init();
+  for (let i = 0; i < T.size; i++) assert.ok(!run(mconv.ops.insert, T, String(i)).result.error);
+  const { result, steps } = run(mconv.ops.insert, T, '99');
+  assert.ok(result.error && steps.some((s) => s.error));
+  assert.equal(T.values.filter((x) => x !== null).length, T.size);
+});
+
+test('matrix binary tree: highlighted lines exist in every language and style, and child() runs as a call frame', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(mconv.ops)) {
+        if (op === 'child') continue;
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [[], ['5'], ['5', '3', '8', '1', '4']]) {
+          const S = mconv.init();
+          for (const v of fill) run(mconv.ops.insert, S, v);
+          for (const arg of ['4', '9']) {
+            const a = ['preOrder', 'inOrder', 'postOrder'].includes(op) ? S.root : arg;
+            const steps = run(def, structuredClone(S), a).steps;
+            const parent = (s) => (s.frames.length > 1 ? s.frames[s.frames.length - 2].frame : op);
+            for (const s of steps) {
+              const known = s.frame ? new Set(listing(mconv.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+              assert.ok(known.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+              if (s.frame) assert.ok(new Set(listing(mconv.ops[parent(s)], lang, style).map((l) => l.id)).has(s.from), `${op}: no calling line "${s.from}"`);
+            }
+          }
+        }
+      }
+    }
+  }
+  const S = mconv.init();
+  for (const v of ['5', '3', '8']) run(mconv.ops.insert, S, v);
+  assert.ok(run(mconv.ops.search, S, '8').steps.some((s) => s.frame === 'child'));
+  const text = (op, lang, style) => listing(mconv.ops[op], lang, style).map((l) => l.text).join('\n');
+  assert.match(text('child', 'py', 'oop'), /if self\.matrix\[node\]\[column\] == 1 and \(self\.values\[column\] < self\.values\[node\]\) == go_left:/);
+  assert.match(text('insert', 'ocr', 'proc'), /matrix\[current, node\] = 1/);
+});

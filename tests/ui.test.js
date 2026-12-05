@@ -1372,7 +1372,7 @@ test('array binary tree: it has its own implementation, with values stored at 2i
 
 test('binary tree: the implementation selector offers the array and the node objects', async () => {
   const page = await open('ds=tree');
-  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['OOP (node objects)', 'Array']);
+  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['OOP (node objects)', 'Array', 'Adjacency matrix']);
   await page.selectOption('#impl', 'bstarray');
   assert.equal(await page.locator('#stage .tnode').count(), 0);
   assert.deepEqual(page.errors, []);
@@ -1413,6 +1413,32 @@ test('binary tree: stepping through delete shows the two-children case and step 
   assert.equal(await msg(page), 'Deleted 50.');
   assert.deepEqual((await treeValues(page)).sort(), ['30', '60', '70']);
   await page.click('#back');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('adjacency matrix tree: a 1 for each edge, child() runs as a frame, and delete removes the edges', async () => {
+  const page = await open('ds=tree&impl=bstmatrix&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30', '70', '20']);
+  assert.deepEqual((await treeValues(page)).sort(), ['20', '30', '50', '70']);
+  assert.equal(await page.locator('#stage .mcell').count(), 400, 'a 20 by 20 matrix');
+  assert.equal(await page.locator('#stage .mcell.one').count(), 3, 'one 1 per edge');
+  await page.fill('#val', '20');
+  await op(page, 'search');
+  let sawChild = false;
+  while (await page.locator('#next').isEnabled()) {
+    if ((await page.locator('#stack .sframe .sname').first().textContent()).startsWith('child(')) sawChild = true;
+    await page.click('#next');
+  }
+  assert.ok(sawChild, 'child() appears on the call stack');
+  assert.equal(await msg(page), 'Found 20.');
+  await finishOp(page, 'delete', '30');
+  assert.equal(await msg(page), 'Deleted 30.');
+  assert.equal(await page.locator('#stage .mcell.one').count(), 2);
+  await finishOp(page, 'inOrder');
+  assert.equal(await msg(page), 'In-order: 20, 50, 70');
+  await page.click('#tabs [data-view="insert"]');
+  assert.match(await page.locator('#code').innerText(), /self\.matrix\[current\]\[node\] = 1/);
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });

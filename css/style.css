@@ -186,6 +186,15 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .svgstage .tnode.visited .tcircle, .svgstage .tnode.visited .cell.data { fill: var(--panel); }
 .svgstage .tnode.fresh .cell { stroke-dasharray: 5 3; }
 .svgstage .tnode.hl .tcircle, .svgstage .tnode.hl .cell.data { fill: var(--hl); }
+.svgstage .mhead { fill: var(--panel); stroke: var(--accent); stroke-width: 1.5; }
+.svgstage .mhead.empty { stroke: var(--border); }
+.svgstage .mhead.hl { fill: var(--hl); }
+.svgstage .mtxt { fill: var(--text); font: 700 13px ui-monospace, Menlo, Consolas, monospace; text-anchor: middle; dominant-baseline: central; }
+.svgstage .mcell { fill: var(--panel); stroke: var(--border); stroke-width: 1; }
+.svgstage .mcell.one { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.svgstage .mcell.hl { fill: var(--hl); stroke: var(--accent); stroke-width: 2; }
+.svgstage .mnum { fill: var(--muted); font: 12px ui-monospace, Menlo, Consolas, monospace; text-anchor: middle; dominant-baseline: central; }
+.svgstage .mnum.one { fill: var(--text); font-weight: 700; }
 .svgstage .cellbox { fill: var(--panel); stroke: var(--border); stroke-width: 2; }
 .svgstage .tcell:not(.empty) .cellbox { fill: var(--accent-soft); stroke: var(--accent); }
 .svgstage .tcell.hl .cellbox { fill: var(--hl); }

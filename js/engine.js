@@ -45,7 +45,7 @@ export class Runner {
 
   /** Finish the current operation without showing the steps. */
   runAll() {
-    let guard = 200;
+    let guard = 200000;      // only a guard against a loop that never ends (a matrix traversal takes thousands of steps)
     while (this.gen && guard-- > 0) this.advance(true);
   }
 

@@ -11,11 +11,12 @@ import { linearQueue } from './linear-queue.js';
 import { linkedQueue } from './linked-queue.js';
 import { binaryTree } from './binary-tree.js';
 import { binaryTreeArray } from './binary-tree-array.js';
+import { binaryTreeMatrix } from './binary-tree-matrix.js';
 
 export const structures = {
   stack: { id: 'stack', nav: 'Stack', defaultImpl: 'array', implementations: { array: stack, linked: linkedStack } },
   queue: { id: 'queue', nav: 'Queue', defaultImpl: 'linear', implementations: { linear: linearQueue, circular: queue, linked: linkedQueue } },
-  tree: { id: 'tree', nav: 'Binary tree', defaultImpl: 'bst', implementations: { bst: binaryTree, bstarray: binaryTreeArray } }
+  tree: { id: 'tree', nav: 'Binary tree', defaultImpl: 'bst', implementations: { bst: binaryTree, bstarray: binaryTreeArray, bstmatrix: binaryTreeMatrix } }
 };
 export const STRUCTURE_IDS = Object.keys(structures);
 
