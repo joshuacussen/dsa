@@ -1592,3 +1592,21 @@ for (const impl of ['bstarray', 'bstmatrix']) {
     await page.ctx.close();
   });
 }
+
+for (const impl of ['bst', 'bstarray', 'bstmatrix']) {
+  test(`${impl}: the root stays in the middle of the tree's area as the tree grows on either side`, async () => {
+    const page = await open(`ds=tree&impl=${impl}&anim=off`);
+    const rootX = async () => {
+      const r = await page.locator('#stage .tnode').filter({ hasText: /^50$/ }).first().boundingBox();
+      return Math.round(r.x + r.width / 2);
+    };
+    await buildTree(page, ['50']);
+    const x0 = await rootX();
+    for (const v of ['30', '20', '10', '70']) {
+      await buildTree(page, [v]);
+      assert.ok(Math.abs(await rootX() - x0) <= 1, `after inserting ${v}`);
+    }
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  });
+}

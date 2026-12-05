@@ -38,6 +38,12 @@ export function drawArray({ g, S, hl, pos }) {
 // node objects (opts.objects): a left pointer, the data and a right pointer, joined by arrows
 const O_SLOT = 84, O_W = 16 * O_SLOT, O_ROW = 88, O_H = 34, O_PTR = 20, O_DATA = 40, O_NODE = 2 * O_PTR + O_DATA, O_ROOT_GAP = 52;
 
+/** Widen viewBox b so that x = cx is in its middle (the root stays in the middle as the tree grows on either side). */
+function centred(b, cx) {
+  const half = Math.max(cx - b.x, b.x + b.w - cx);
+  return { ...b, x: cx - half, w: 2 * half };
+}
+
 export class TreeView {
   /** `data({ g, S, hl, pos })` draws the storage (drawArray, or the matrix) in its own area under the tree,
       from (0, 0), and returns { w }, the width it always takes. */
@@ -124,7 +130,10 @@ export class TreeView {
     }
 
     const from = g.settled;
-    const box = g.fit({ minWidth: 7 * O_SLOT, minHeight: Math.max(3, levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60, defer: true, align: 'center' });
+    const fitted = centred(g.fit({ defer: true, align: 'start' }), rootX);
+    const minW = 7 * O_SLOT, minH = Math.max(3, levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60;
+    const box = fitted.w >= minW ? { ...fitted, h: Math.max(minH, fitted.h) } : { ...fitted, x: rootX - minW / 2, w: minW, h: Math.max(minH, fitted.h) };
+    g.settled = box;
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, arrows);
     this.finish(S, opts, { nodes, arrows, prev, from, box });
@@ -146,12 +155,12 @@ export class TreeView {
   }
 
   /** Widen or heighten a viewBox to the tree area's fixed shape, so the area keeps its size on the page and a
-      big tree is drawn smaller instead. The tree is centred across the area; its top stays where it is. */
-  fixedShape(b) {
+      big tree is drawn smaller instead. The root is pinned to the middle of the area; the top stays where it is. */
+  fixedShape(b, cx) {
     const ratio = TREE_H / TREE_W;
-    let w = Math.max(TREE_W, b.w), h = Math.max(TREE_H, b.y + b.h - TREE_Y);
+    let w = Math.max(TREE_W, centred(b, cx).w), h = Math.max(TREE_H, b.y + b.h - TREE_Y);
     if (h / w > ratio) w = h / ratio; else h = w * ratio;
-    return { x: b.x + b.w / 2 - w / 2, y: TREE_Y, w, h };
+    return { x: cx - w / 2, y: TREE_Y, w, h };
   }
 
   render(S, convention, hl, opts = {}) {
@@ -201,8 +210,10 @@ export class TreeView {
     }
 
     const from = g.settled;
-    const box = this.data ? this.fixedShape(g.fit({ defer: true, align: 'start' }))
-      : g.fit({ minWidth: W + 40, minHeight: 3 * ROW_Y + 120, defer: true, align: 'start' });
+    const fitted = g.fit({ defer: true, align: 'start' });
+    const cx = pos.has(S.root) ? pos.get(S.root).x : fitted.x + fitted.w / 2;     // the root sits in the middle
+    const box = this.fixedShape(fitted, cx);
+    g.settled = box;                          // the next animation starts from here
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, edges);
     this.finish(S, opts, { nodes, arrows: edges, prev, from, box });
