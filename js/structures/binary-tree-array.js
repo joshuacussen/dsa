@@ -11,26 +11,18 @@
 import { RAISE } from './stack-shared.js';
 import { call, raise } from './call.js';
 import { TreeView } from '../tree-view.js';
-import { less, same } from './binary-tree.js';
+import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, withStack, treeDescriptor } from './tree-shared.js';
 
 const SIZE = 31;          // the starting size: five levels
 const LIMIT = 127;        // the most it will grow to: seven levels
 
-const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
-const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['index'], rootArg: true, recursive: true, assigns: [] });
-const iter = (label, py, ocr, locals) => ({ label, iterative: true, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
 const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['index'], assigns: [] },
   // called by insert when the array is too small (not a button)
   grow:      { label: 'Grow', name: { py: 'grow', ocr: 'grow' }, kind: 'procedure', params: [], locals: ['new_size', 'new_items', 'i'], assigns: ['items', 'max_size'] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['index'], assigns: [] },
   delete:    { label: 'Delete', name: { py: 'delete', ocr: 'delete' }, kind: 'function', params: ['value'], locals: ['index', 'replacement'], assigns: [] },
-  preOrder:  trav('Pre-order', 'pre_order', 'preOrder'),
-  inOrder:   trav('In-order', 'in_order', 'inOrder'),
-  postOrder: trav('Post-order', 'post_order', 'postOrder'),
-  preOrderIter:  iter('Pre-order', 'pre_order_iterative', 'preOrderIterative', ['stack', 'index', 'child']),
-  inOrderIter:   iter('In-order', 'in_order_iterative', 'inOrderIterative', ['stack', 'index']),
-  postOrderIter: iter('Post-order', 'post_order_iterative', 'postOrderIterative', ['stack', 'index', 'last', 'top_index', 'right'])
+  ...traversalMeta('index', { pre: ['stack', 'index', 'child'], in: ['stack', 'index'], post: ['stack', 'index', 'last', 'top_index', 'right'] })
 };
 
 /* ---------- listings ---------- */
@@ -110,23 +102,14 @@ lines.delete = [
   { id: 'rett',   ind: 1, py: 'return True',                              ocr: 'return true' }
 ];
 
-const walkLines = (fn, ocrFn, order) => {
-  const step = {
-    print: { id: 'print', ind: 2, py: 'print({items}[index])', ocr: 'print(items[index])' },
-    left:  { id: 'left',  ind: 2, py: `{${fn}}(2 * index + 1)`, ocr: `${ocrFn}(2 * index + 1)` },
-    right: { id: 'right', ind: 2, py: `{${fn}}(2 * index + 2)`, ocr: `${ocrFn}(2 * index + 2)` }
-  };
-  return [
-    { id: 'if', ind: 1, py: 'if index < {max_size} and {items}[index] is not None:', ocr: 'if index < maxSize and items[index] != null then' },
-    ...order.map((k) => step[k]),
-    { id: 'end', ind: 1, py: null, ocr: 'endif' }
-  ];
-};
-lines.preOrder = walkLines('pre_order', 'preOrder', ['print', 'left', 'right']);
-lines.inOrder = walkLines('in_order', 'inOrder', ['left', 'print', 'right']);
-lines.postOrder = walkLines('post_order', 'postOrder', ['left', 'right', 'print']);
+Object.assign(lines, walkListings({
+  test:  { py: 'index < {max_size} and {items}[index] is not None', ocr: 'index < maxSize and items[index] != null' },
+  print: { py: 'print({items}[index])', ocr: 'print(items[index])' },
+  left:  { py: '2 * index + 1', ocr: '2 * index + 1' },
+  right: { py: '2 * index + 2', ocr: '2 * index + 2' }
+}));
 
-const STACK = { id: 'stack', ind: 1, py: 'stack = Stack()', ocr: 'stack = new Stack()' };
+const STACK = STACK_LINE;
 const IN = 'index < {max_size} and {items}[index] is not None';
 const IN_OCR = 'index < maxSize and items[index] != null';
 lines.preOrderIter = [
@@ -187,8 +170,6 @@ const at = (S, i) => (i < S.size ? i : null);                  // a highlight on
 const start = (S) => { S.visited = []; S.output = []; };
 const showStack = (st) => `[${st.join(', ')}]`;
 const side = (i, left) => 2 * i + (left ? 1 : 2);
-const TITLES = { preOrder: 'Pre-order', inOrder: 'In-order', postOrder: 'Post-order' };
-const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
 const emit = (S, i) => { S.output.push(S.items[i]); S.visited.push(i); };
 
 /** Make the array twice the size plus one (one more level) and copy everything across, or raise if that is too big. */
@@ -332,29 +313,19 @@ function* del(S, L, v) {
   return { msg: `Deleted ${v}.`, ret: true };
 }
 
-const ORDERS = { preOrder: ['print', 'left', 'right'], inOrder: ['left', 'print', 'right'], postOrder: ['left', 'right', 'print'] };
-function* walk(key, S, i) {
-  const name = OP_META[key].name.py;
-  yield { line: 'def', msg: `Call ${name}(${i}).` };
-  yield { line: 'if', msg: i >= S.size ? `Index ${i} is past the end of the array, so there is nothing here. Return to the caller.` : S.items[i] === null ? `Index ${i} is empty, so there is nothing to do. Return to the caller.` : `Index ${i} holds ${S.items[i]}.`, hl: at(S, i) };
-  if (!has(S, i)) return { msg: '' };
-  for (const part of ORDERS[key]) {
-    if (part === 'print') {
-      yield { line: 'print', msg: `Output ${S.items[i]}.`, hl: i };
-      emit(S, i);
-    } else {
-      const c = side(i, part === 'left');
-      yield { line: part, msg: `Call ${name} on the ${part} child, at index ${c}.`, hl: i };
-      yield* call(part, key, walk(key, S, c), [c]);
-    }
-  }
-  return { msg: '' };
-}
-const traversal = (key) => function* (S, L, index) {
-  start(S);
-  L.index = index;
-  yield* walk(key, S, index);
-  return { msg: outputMsg(key, S) };
+/** How the recursive traversals read the array (see walk in tree-shared.js). A place is an index. */
+const A = {
+  param: 'index',
+  start,
+  root: () => 0,
+  arg: (S, i) => i,
+  hl: (S, i) => at(S, i),
+  empty: (S, i) => !has(S, i),
+  ifMsg: (S, i) => (i >= S.size ? `Index ${i} is past the end of the array, so there is nothing here. Return to the caller.` : S.items[i] === null ? `Index ${i} is empty, so there is nothing to do. Return to the caller.` : `Index ${i} holds ${S.items[i]}.`),
+  value: (S, i) => S.items[i],
+  visit: emit,
+  *child(S, i, part) { return side(i, part === 'left'); },
+  callMsg: (S, c, part, name) => `Call ${name} on the ${part} child, at index ${c}.`
 };
 
 function* preOrderIter(S, L) {
@@ -507,29 +478,19 @@ class ArrayTreeView {
 const convention = {
   id: 'default',
   init() { return { size: SIZE, items: Array(SIZE).fill(null), output: [], visited: [] }; },
-  setup,
-  ops: Object.fromEntries([...OP_ORDER, 'grow'].map((k) => [k, { ...OP_META[k], lines: lines[k], gen: { insert, grow, search, delete: del, preOrder: traversal('preOrder'), inOrder: traversal('inOrder'), postOrder: traversal('postOrder'), preOrderIter, inOrderIter, postOrderIter }[k] }]))
+  setup: withStack(setup, LIMIT),
+  ops: makeOps(OP_META, lines, { insert, grow, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter })
 };
 
 export const binaryTreeArray = {
+  ...treeDescriptor(OP_META, A),
   id: 'bstarray',
   label: 'Array',
   title: 'Binary search tree (array)',
-  noun: 'tree',
-  pointerKey: null,
-  animates: true,
-  noSize: true,
-  bounded: false,
-  clearLabel: 'Clear tree',
-  valueOp: 'insert',
   /** The values in the tree (Search and Delete with an empty box pick one of these). */
   values: (S) => S.items.filter((v) => v !== null),
-  opOrder: OP_ORDER,
-  opMeta: OP_META,
   conventions: { default: convention },
   convention: () => convention,
   createView: (stage) => new ArrayTreeView(stage),
-  vars: (S) => [['max_size', S.size]],
-  /** A traversal starts at index 0, where the root is kept. */
-  rootStart: () => 0
+  vars: (S) => [['max_size', S.size]]
 };

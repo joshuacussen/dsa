@@ -34,15 +34,19 @@ export class Runner {
     this.gen = null;
   }
 
-  advance(silent = false) {
-    if (!this.gen) return;
-    let r;
+  /** The generator's next step, with an exception raised by the code turned into the end of the operation. */
+  next() {
     try {
-      r = this.gen.next();
+      return this.gen.next();
     } catch (e) {
       if (!(e instanceof Raised)) throw e;
-      r = { done: true, value: { msg: e.msg, error: true, raised: e.exception } };
+      return { done: true, value: { msg: e.msg, error: true, raised: e.exception } };
     }
+  }
+
+  advance(silent = false) {
+    if (!this.gen) return;
+    const r = this.next();
     if (r.done) {
       this.stop();
       this.finished = true;
@@ -50,6 +54,23 @@ export class Runner {
     } else {
       this.steps++;
       if (!silent) this.onStep(r.value);
+    }
+  }
+
+  /** Step without showing anything until a step passes `test` (that one is shown) or the operation finishes.
+      Step over uses it to run a whole call. */
+  advanceUntil(test) {
+    let guard = 200000;
+    while (this.gen && guard-- > 0) {
+      const r = this.next();
+      if (r.done) {
+        this.stop();
+        this.finished = true;
+        this.onFinish(r.value || {});
+        return;
+      }
+      this.steps++;
+      if (test(r.value)) { this.onStep(r.value); return; }
     }
   }
 

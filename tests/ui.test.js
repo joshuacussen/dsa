@@ -1537,3 +1537,42 @@ test('an exception raised inside a call ends the operation and shows in the watc
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });
+
+test('Step over runs a whole recursive call and stops at the next line of the caller', async () => {
+  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30', '70']);
+  assert.equal(await page.locator('#over').isDisabled(), true, 'nothing to step over before an operation starts');
+  await op(page, 'inOrder');
+  const lines = [];
+  for (let i = 0; i < 20 && await page.locator('#over').isEnabled(); i++) {
+    assert.ok(await page.locator('#stack .sframe').count() <= 2, 'never inside a recursive call');
+    lines.push((await page.evaluate(() => document.querySelector('#code .ln.active')?.textContent.trim())).replace(/^\d+/, ''));
+    await page.click('#over');
+  }
+  assert.equal(await msg(page), 'In-order: 30, 50, 70');
+  assert.deepEqual(lines, ['def in_order(self, node):', 'if node is not None:', 'self.in_order(node.left)', 'print(node.data)', 'self.in_order(node.right)']);
+  await page.click('#back');
+  assert.ok(await page.locator('#stack .sframe').count() > 2, 'Step back goes to the last step inside the call');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('Step over: the down arrow key does the same, and on a line with no call it is one step', async () => {
+  const page = await open('ds=stack&impl=array&code=on&anim=off');
+  await op(page, 'push');
+  await page.keyboard.press('ArrowDown');            // def push(...) -> if is_full():
+  const before = await page.locator('#stack .sframe').count();
+  await page.keyboard.press('ArrowDown');            // runs is_full() as one step
+  assert.equal(await page.locator('#stack .sframe').count(), before, 'is_full() ran and returned without stopping');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('trees: the setup tab shows the Stack class with the iterative traversals', async () => {
+  const page = await open('ds=tree&code=on&lang=py&style=oop');
+  await page.click('#tabs [data-view="setup"]');
+  assert.doesNotMatch(await page.locator('#code').innerText(), /class Stack/);
+  await page.click('[data-trav="iter"]');
+  assert.match(await page.locator('#code').innerText(), /class Stack:[\s\S]*def is_empty\(self\):[\s\S]*class Node:/);
+  await page.ctx.close();
+});

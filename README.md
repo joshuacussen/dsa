@@ -72,7 +72,8 @@ run), a second frame while one function calls another, and what was returned. A 
 the last step is highlighted with its old value. `?vars=off` hides it.
 
 **Step back** (or the left arrow key) goes back one step, across operations too, and **Step forward** (or the
-right arrow key) goes forward again, including into operations you went back over. Starting a new
+right arrow key) goes forward again, including into operations you went back over. **Step over** (or the down
+arrow key) runs the whole of a call on the current line, recursion included, and stops at the next line. Starting a new
 operation drops the steps you went back over. With the code hidden, the left arrow undoes a whole
 operation.
 
@@ -81,7 +82,7 @@ operation.
 On a wide screen the visual and the code sit side by side. Drag the divider between them (or focus it
 and use the left and right arrow keys, Shift for bigger steps; double-click or Home resets) to give
 either more room. The position is remembered. Below 860px the panels stack. The Zoom control scales
-everything up for a projector. Stepping (Step/Auto, Step back, Step forward, Finish, Speed) has its own card above the code. The Code
+everything up for a projector. Stepping (Step/Auto, Step back, Step forward, Step over, Finish, Speed) has its own card above the code. The Code
 size control in the header sets the text size of the code and the watch window.
 
 ## Deploying

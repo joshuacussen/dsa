@@ -50,7 +50,7 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 - `js/structures/index.js` — registry: structure → implementations. Each implementation descriptor carries its title, ops, conventions, optional `options` and `convention(get)` (when several settings pick the convention), `createView` and `vars(S)`; `main.js` is structure-agnostic
 - `js/svg-stage.js` — reusable SVG drawing area (`rect`, `text`, `line`, `arrow`, `group`, `fit`) that scales to its container; `js/linked-view.js` draws linked stacks and queues on it (`tail: true` adds the tail pointer; trees will reuse the stage)
 - `js/stack-view.js`, `js/queue-view.js` — draw slots; ask the convention for `slot(S, i) -> {kind, text}`
-- `js/tree-view.js` — `TreeView` (trees on the SVG stage); `js/structures/binary-tree.js`, `binary-tree-array.js`, `binary-tree-matrix.js` — the three tree implementations (see Binary tree notes)
+- `js/tree-view.js` — `TreeView` (trees on the SVG stage); `js/structures/binary-tree.js`, `binary-tree-array.js`, `binary-tree-matrix.js` — the three tree implementations, sharing `tree-shared.js` (see Binary tree notes)
 - `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
 - `js/settings.js` — URL params (lock a setting) and localStorage (remember it)
 - `js/structures/stack*.js` — one file per convention, registered in `stack.js`
@@ -75,7 +75,9 @@ argument, and a `structuredClone` of the state it started from) and `at`. Any po
 This **relies on operations being deterministic** (a logic test guards it): never use randomness or
 external state inside a generator; pick random values before the operation starts (as `startOp` does).
 Starting a new operation truncates the redo history. With code hidden, Back/Next act on whole operations
-and never reveal steps.
+and never reveal steps. **Step over** (`#over`, down arrow key) runs the current line's calls to the end without showing them:
+`Runner.advanceUntil(test)` steps silently until a step's `frames` are no deeper than now, so a position reached by
+Step over is still an ordinary step count and Step back works as usual.
 
 ## Layout
 
@@ -99,11 +101,8 @@ projected in lessons and on students' laptops/Chromebooks.
    and an array-based linked list with a free list (A Level). Possible extra circular variants (spare slot,
    or front + length with no rear) only if wanted; he teaches the length attribute (see below).
    Linked lists are A Level only.
-2. Agreed after the design review (December 2026), not done yet: the node-object tree's seven-level limit is not in its code, so it should be a plain message, not an
-   error on a code line; the `Stack` class the iterative traversals use is not shown in setup; the three tree
-   files repeat much of their code (traversals, messages, helpers; `less`/`same` live in `binary-tree.js`) and
-   should share a module; `rootArg`/`rootStart`/`argText` overlap. A "Step over" button would help long
-   operations (a matrix in-order on 11 nodes is 755 steps).
+2. The December 2026 design review's items are all done (per-frame locals, exceptions, the Recursive/Iterative
+   switch, the shared tree module, the depth limit as a plain message, the Stack class in setup, Step over).
 3. Searching and sorting algorithm visualisers later, hence the repo name.
 4. Ideas not yet built: predict-then-reveal mode ("what will the stack look like after these
    operations?"), a recursive delete for trees.
@@ -149,8 +148,10 @@ Three implementations of a binary search tree, chosen with the Implementation se
 
 Operations in all three: insert, search, delete (all iterative), and pre-, in- and post-order traversals written **recursively** (each call a frame; `call()` nests, so steps carry `frames`, and `curFrames` in main.js drives the call stack card) or **iteratively** (a `Stack` object of nodes, indices or node numbers, shown in the watch window as `stack = [...]`; the listings assume a `Stack` class with push/pop/peek/is_empty). The **Recursive / Iterative switch** (`#travWrap`, `settings.trav`, `?trav=recursive|iterative`) picks which traversals are offered: op metadata marks them `recursive: true` or `iterative: true`, `visibleOps()` in main.js filters the buttons and code tabs, and `counterpart()` keeps the listing in view when switching. Iterative ops have the same labels; their keys end in `Iter`.
 
-Traversal ops have `rootArg: true`: main.js passes `struct.rootStart(S)` if there is one, else `S.root`; `argText(S, key, a, lang)` lets a descriptor name an argument (`in_order(Node(50))`). Descriptors also give `values(S)`, so Search and Delete with an empty box pick a value that is in the tree (chosen before the operation starts, so replay still works).
+**Shared code** (`structures/tree-shared.js`): `less`/`same`, `OP_ORDER`, `traversalMeta`, `walkListings` (the three recursive listings from a test, print and child arguments), the recursive traversal itself (`walk`, `traversals(A)`), `outputMsg`, `STACK_LINE`, `stackClass`/`withStack`, `makeOps` and `treeDescriptor`. Each implementation gives an adapter `A` describing a *place* (node id, index or node number): `root`, `arg` (as the code sees it), `hl`, `empty`, `ifMsg`, `value`, `visit`, `child` (a generator, so the matrix can call `child()`), `callMsg`, `start`, `param`. Insert, search, delete and the iterative traversals stay in each file, because their code and steps really differ.
+
+Traversal ops have `rootArg: true`; the descriptor's `rootArg` (from `treeDescriptor`) has `start(S)`, the place main.js calls the traversal with, and `arg(S, p)`, how the call stack names it (`in_order(Node(50))`). The setup listing gets the **`Stack` class** in front (Python list-based; ERL an array with `top`) when `?trav=` / the switch is iterative: `setup(lang, style, size, { trav })`. Descriptors also give `values(S)`, so Search and Delete with an empty box pick a value that is in the tree (chosen before the operation starts, so replay still works).
 
 Delete: node objects track `parent`, copy in the in-order successor when there are two children, then link the parent past the node (unlinked nodes are pruned by `start(S)` at the next operation); the array keeps copying the smallest value on the right (or largest on the left) up into the slot until the end of the chain is a leaf, so nothing shifts; the matrix does the node-object algorithm with 0s and 1s.
 
-Drawing: nodes are laid out by **in-order rank** (one slot each, a row per level), so a tree is only as wide as it has nodes, however deep; inserts and deletes can slide nodes along (animated); the top row is kept free for a node still being built. Seven levels at most for node objects and the array (`MAX_DEPTH = 6`); the matrix is limited by its 20 nodes instead. The tree view has an **Output** area (`.output`, one chip per printed value, newest marked), hidden (but keeping its space) until something has printed. `Runner.runAll` (Finish, hidden-code mode) allows up to 200,000 steps; a matrix traversal takes thousands.
+Drawing: nodes are laid out by **in-order rank** (one slot each, a row per level), so a tree is only as wide as it has nodes, however deep; inserts and deletes can slide nodes along (animated); the top row is kept free for a node still being built. Seven levels at most for node objects and the array (`MAX_DEPTH = 6`); the matrix is limited by its 20 nodes instead. The node-object limit is the visualiser's, not the code's, so insert checks it before its first step and ends with a plain message and no code line; the array's limit is in its code (`grow()` raises), as is the full matrix (insert raises). The tree view has an **Output** area (`.output`, one chip per printed value, newest marked), hidden (but keeping its space) until something has printed. `Runner.runAll` (Finish, hidden-code mode) allows up to 200,000 steps; a matrix traversal takes thousands.

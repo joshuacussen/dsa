@@ -932,3 +932,68 @@ test('array tree: grow() keeps its variables to itself, and raising in it ends i
   assert.equal(refused.result.raised, 'Tree too large');
   assert.ok(!refused.steps.some((s) => !s.frame && s.line === 'set'), 'insert does not carry on after the raise');
 });
+
+/* ---------- review items: depth limit, a full matrix, the Stack class, the root argument ---------- */
+test('binary tree: a value for an eighth level is refused before insert starts, with no steps and no node made', () => {
+  const S = tconv.init(6);
+  for (const v of ['1', '2', '3', '4', '5', '6', '7']) run(tconv.ops.insert, S, v);
+  const nextId = S.nextId;
+  const { steps, result } = run(tconv.ops.insert, S, '8');
+  assert.equal(steps.length, 0, 'no code line is shown for a limit of the visualiser');
+  assert.ok(result.error && !result.raised);
+  assert.equal(S.nextId, nextId, 'the constructor never ran');
+  assert.ok(!run(tconv.ops.insert, S, '0').result.error, 'a value with room on its side is still added');
+});
+
+test('matrix binary tree: a full matrix raises an exception', () => {
+  const T = mconv.init();
+  for (let i = 0; i < T.size; i++) run(mconv.ops.insert, T, String(i));
+  const { result, steps } = run(mconv.ops.insert, T, '99');
+  assert.equal(result.raised, 'No space in the matrix');
+  assert.equal(steps[steps.length - 1].line, 'raise');
+});
+
+test('trees: the setup listing shows the Stack class only when the iterative traversals are offered', () => {
+  for (const impl of Object.values(structures.tree.implementations)) {
+    const c = impl.conventions.default;
+    for (const lang of ['py', 'ocr']) {
+      for (const style of ['oop', 'proc']) {
+        const rec = c.setup(lang, style, 6, { trav: 'rec' }).map((l) => l.text);
+        const it = c.setup(lang, style, 6, { trav: 'iter' }).map((l) => l.text);
+        assert.ok(!rec.some((t) => /class Stack/.test(t)), `${impl.id} ${lang} ${style}`);
+        assert.equal(it[0], lang === 'py' ? 'class Stack:' : 'class Stack');
+        assert.deepEqual(it.slice(it.length - rec.length), rec, 'the rest of the setup is unchanged');
+        assert.ok(it.some((t) => /is_empty|isEmpty/.test(t)) && it.some((t) => /peek/.test(t)));
+      }
+    }
+  }
+});
+
+test('trees: every implementation starts a traversal at its root and names it the way its code does', () => {
+  const impls = structures.tree.implementations;
+  const S = tconv.init(6);
+  run(tconv.ops.insert, S, '50');
+  assert.equal(impls.bst.rootArg.start(S), S.root);
+  assert.equal(impls.bst.rootArg.arg(S, S.root), 'Node(50)');
+  assert.equal(impls.bst.rootArg.arg(S, null), null);
+  assert.equal(impls.bstarray.rootArg.start(aconv.init()), 0);
+  const M = mconv.init();
+  assert.equal(impls.bstmatrix.rootArg.start(M), null);
+  run(mconv.ops.insert, M, '50');
+  assert.equal(impls.bstmatrix.rootArg.start(M), 0);
+  assert.equal(impls.bstmatrix.rootArg.arg(M, 0), 0);
+});
+
+test('trees: the three implementations give the same traversal output', () => {
+  const values = ['50', '30', '70', '20', '40', '60', '80', '35', '65'];
+  const outs = Object.values(structures.tree.implementations).map((impl) => {
+    const c = impl.conventions.default;
+    const S = c.init(6);
+    for (const v of values) run(c.ops.insert, S, v);
+    return ['preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter']
+      .map((k) => run(c.ops[k], S, impl.opMeta[k].rootArg ? impl.rootArg.start(S) : undefined).result.msg);
+  });
+  assert.deepEqual(outs[1], outs[0]);
+  assert.deepEqual(outs[2], outs[0]);
+  assert.equal(outs[0][1], 'In-order: 20, 30, 35, 40, 50, 60, 65, 70, 80');
+});

@@ -4,29 +4,23 @@
    each call is a step-through frame (see call.js), so the call stack card shows the recursion
    growing and shrinking. Output from the traversals is collected in S.output.
 
-   The tree can have up to seven levels (MAX_DEPTH), so inserting a node on an eighth is refused.
+   The drawing has room for seven levels (MAX_DEPTH), so a value that would go on an eighth is refused before
+   insert starts, with a plain message: the limit belongs to the visualiser, not to the code.
    State: { root: id|null, nextId, nodes: { id: { id, data, left, right } }, fresh: id|null,
             output: [data...], visited: [id...] }. */
 
-import { RAISE } from './stack-shared.js';
 import { call } from './call.js';
 import { TreeView } from '../tree-view.js';
+import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, withStack, treeDescriptor } from './tree-shared.js';
 
 const MAX_DEPTH = 6;      // depths 0 to 6 are seven levels
 const LEVELS = 'seven';   // MAX_DEPTH + 1, in words, for messages
 
-const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
 const OP_META = {
   insert:    { label: 'Insert',    name: { py: 'insert',     ocr: 'insert' },    kind: 'procedure', params: ['value'], locals: ['new_node', 'current', 'placed'], assigns: ['root'] },
   search:    { label: 'Search',    name: { py: 'search',     ocr: 'search' },    kind: 'function',  params: ['value'], locals: ['current'], assigns: [] },
   delete:    { label: 'Delete',    name: { py: 'delete',     ocr: 'delete' },    kind: 'function',  params: ['value'], locals: ['parent', 'current', 'successor', 'child'], assigns: ['root'] },
-  preOrder:  { label: 'Pre-order', name: { py: 'pre_order',  ocr: 'preOrder' },  kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] },
-  inOrder:   { label: 'In-order',  name: { py: 'in_order',   ocr: 'inOrder' },   kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] },
-  postOrder: { label: 'Post-order', name: { py: 'post_order', ocr: 'postOrder' }, kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] },
-  // the same traversals with a loop and a stack of nodes instead of recursion
-  preOrderIter:  { label: 'Pre-order', iterative: true,  name: { py: 'pre_order_iterative',  ocr: 'preOrderIterative' },  kind: 'procedure', params: [], locals: ['stack', 'node'], assigns: [] },
-  inOrderIter:   { label: 'In-order', iterative: true,   name: { py: 'in_order_iterative',   ocr: 'inOrderIterative' },   kind: 'procedure', params: [], locals: ['stack', 'current'], assigns: [] },
-  postOrderIter: { label: 'Post-order', iterative: true, name: { py: 'post_order_iterative', ocr: 'postOrderIterative' }, kind: 'procedure', params: [], locals: ['stack', 'current', 'last', 'top_node'], assigns: [] },
+  ...traversalMeta('node', { pre: ['stack', 'node'], in: ['stack', 'current'], post: ['stack', 'current', 'last', 'top_node'] }),
   // the Node constructor, called by insert (__init__ in Python, new in ERL, whose parameter is pData)
   nodeInit:  { label: 'Node', name: { py: '__init__', ocr: 'new' }, kind: 'procedure', ctor: true, params: ['data'], ocrParams: ['pData'], assigns: [] }
 };
@@ -77,22 +71,12 @@ const lines = {
     { id: 'right', ind: 1, py: 'self.right = None',  ocr: 'right = null' }
   ]
 };
-// the traversals differ only in the order of their three steps
-const walkLines = (fn, ocrFn, order) => {
-  const step = {
-    print: { id: 'print', ind: 2, py: 'print(node.data)', ocr: 'print(node.data)' },
-    left:  { id: 'left',  ind: 2, py: `{${fn}}(node.left)`,  ocr: `${ocrFn}(node.left)` },
-    right: { id: 'right', ind: 2, py: `{${fn}}(node.right)`, ocr: `${ocrFn}(node.right)` }
-  };
-  return [
-    { id: 'if', ind: 1, py: 'if node is not None:', ocr: 'if node != null then' },
-    ...order.map((k) => step[k]),
-    { id: 'end', ind: 1, py: null, ocr: 'endif' }
-  ];
-};
-lines.preOrder = walkLines('pre_order', 'preOrder', ['print', 'left', 'right']);
-lines.inOrder = walkLines('in_order', 'inOrder', ['left', 'print', 'right']);
-lines.postOrder = walkLines('post_order', 'postOrder', ['left', 'right', 'print']);
+Object.assign(lines, walkListings({
+  test:  { py: 'node is not None', ocr: 'node != null' },
+  print: { py: 'print(node.data)', ocr: 'print(node.data)' },
+  left:  { py: 'node.left', ocr: 'node.left' },
+  right: { py: 'node.right', ocr: 'node.right' }
+}));
 
 // delete: find the node (remembering its parent), swap in the in-order successor when it has two children,
 // then link the parent to the node's only child (or to nothing)
@@ -136,9 +120,7 @@ lines.delete = [
 ];
 
 // iterative traversals: a Stack object holds the nodes still to be dealt with
-const stk = [
-  { id: 'stack', ind: 1, py: 'stack = Stack()', ocr: 'stack = new Stack()' }
-];
+const stk = [STACK_LINE];
 lines.preOrderIter = [
   ...stk,
   { id: 'if',     ind: 1, py: 'if {root} is not None:',          ocr: 'if root != null then' },
@@ -190,13 +172,10 @@ lines.postOrderIter = [
 
 /* ---------- helpers ---------- */
 const ref = (S, id) => (id === null || id === undefined ? null : `Node(${S.nodes[id].data})`);
-/** Numbers compare as numbers, anything else as text. */
-const num = (v) => (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : v);
-const less = (a, b) => { const x = num(a), y = num(b); return typeof x === typeof y ? x < y : String(x) < String(y); };
-const same = (a, b) => num(a) === num(b);
-const depthOf = (S, id) => {
+/** The level a new value would be placed on (the root is level 0). */
+const depthFor = (S, v) => {
   let d = 0;
-  for (let c = S.root; c !== null && c !== id; d++) c = less(S.nodes[id].data, S.nodes[c].data) ? S.nodes[c].left : S.nodes[c].right;
+  for (let c = S.root; c !== null; d++) c = less(v, S.nodes[c].data) ? S.nodes[c].left : S.nodes[c].right;
   return d;
 };
 /** Tidy the picture at the start of an operation. */
@@ -226,6 +205,7 @@ function* nodeInit(S, L, v) {
 
 function* insert(S, L, v) {
   start(S);
+  if (depthFor(S, v) > MAX_DEPTH) return { msg: `This visualiser only draws ${LEVELS} levels, so ${v} was not added.`, error: true };
   yield { line: 'def', msg: `Call insert(${v}). We want to add ${v} to the tree, in the right place.` };
   yield { line: 'new', msg: `Create a new node holding ${v}, by calling the Node constructor.` };
   const id = yield* call('new', 'nodeInit', (CL) => nodeInit(S, CL, v), [v]);
@@ -253,11 +233,6 @@ function* insert(S, L, v) {
     const L1 = left ? { place: 'setl', done: 'placedl', test: 'lnull', go: 'gol' } : { place: 'setr', done: 'placedr', test: 'rnull', go: 'gor' };
     yield { line: L1.test, msg: n[side] === null ? `Is there a node on the ${side} of ${n.data}? No, the ${side} is empty.` : `Is there a node on the ${side} of ${n.data}? Yes, it holds ${S.nodes[n[side]].data}.`, hl: cur };
     if (n[side] === null) {
-      if (depthOf(S, cur) + 1 > MAX_DEPTH) {
-        yield { line: L1.place, msg: `The tree can only have ${LEVELS} levels, so this node cannot be placed.`, error: true, hl: cur };
-        delete S.nodes[id]; S.fresh = null;       // the unplaced node is thrown away
-        return { msg: `The tree can only have ${LEVELS} levels, so ${v} was not added.`, error: true };
-      }
       yield { line: L1.place, msg: `Put the new node on the ${side} of ${n.data}.`, hl: cur };
       n[side] = id;
       S.fresh = null;
@@ -365,39 +340,23 @@ function* del(S, L, v) {
   return { msg: `Deleted ${v}.`, ret: true };
 }
 
-/** One call of a traversal, for the node with this id (null means an empty place). */
-const ORDERS = { preOrder: ['print', 'left', 'right'], inOrder: ['left', 'print', 'right'], postOrder: ['left', 'right', 'print'] };
-function* walk(key, S, id) {
-  const name = OP_META[key].name.py;
-  yield { line: 'def', msg: `Call ${name}(${id === null ? 'None' : ref(S, id)}).` };
-  yield { line: 'if', msg: id === null ? 'node is empty, so there is nothing to do. Return to the caller.' : `node is not empty. It holds ${S.nodes[id].data}.`, hl: id };
-  if (id === null) return { msg: '' };
-  const n = S.nodes[id];
-  for (const part of ORDERS[key]) {
-    if (part === 'print') {
-      yield { line: 'print', msg: `Output ${n.data}.`, hl: id };
-      S.output.push(n.data);
-      S.visited.push(id);
-    } else {
-      const child = n[part];
-      yield { line: part, msg: `Call ${name} on the ${part} child${child === null ? ', which is empty' : `, the node holding ${S.nodes[child].data}`}.`, hl: id };
-      yield* call(part, key, walk(key, S, child), [ref(S, child)]);
-    }
-  }
-  return { msg: '' };
-}
-
-const TITLES = { preOrder: 'Pre-order', inOrder: 'In-order', postOrder: 'Post-order' };
-const traversal = (key) => function* (S, L, id) {
-  start(S);
-  L.node = ref(S, id);
-  yield* walk(key, S, id);
-  return { msg: S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.' };
+/** How the recursive traversals read node objects (see walk in tree-shared.js). A place is a node id, or null. */
+const A = {
+  param: 'node',
+  start,
+  root: (S) => S.root,
+  arg: ref,
+  hl: (S, id) => id,
+  empty: (S, id) => id === null,
+  ifMsg: (S, id) => (id === null ? 'node is empty, so there is nothing to do. Return to the caller.' : `node is not empty. It holds ${S.nodes[id].data}.`),
+  value: (S, id) => S.nodes[id].data,
+  visit: (S, id) => { S.output.push(S.nodes[id].data); S.visited.push(id); },
+  *child(S, id, part) { return S.nodes[id][part]; },
+  callMsg: (S, c, part, name) => `Call ${name} on the ${part} child${c === null ? ', which is empty' : `, the node holding ${S.nodes[c].data}`}.`
 };
 
 /* ---------- iterative traversals ---------- */
 const showStack = (S, st) => `[${st.map((id) => ref(S, id)).join(', ')}]`;
-const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
 const emit = (S, n) => { S.output.push(n.data); S.visited.push(n.id); };
 const label = (S, id) => S.nodes[id].data;
 
@@ -553,32 +512,15 @@ function setup(lang, style) {
 const convention = {
   id: 'default',
   init(size) { return { size, root: null, nextId: 1, nodes: {}, fresh: null, output: [], visited: [] }; },
-  setup,
-  ops: {
-    insert:    { ...OP_META.insert,    lines: lines.insert,    gen: insert },
-    search:    { ...OP_META.search,    lines: lines.search,    gen: search },
-    delete:    { ...OP_META.delete,    lines: lines.delete,    gen: del },
-    preOrder:  { ...OP_META.preOrder,  lines: lines.preOrder,  gen: traversal('preOrder') },
-    inOrder:   { ...OP_META.inOrder,   lines: lines.inOrder,   gen: traversal('inOrder') },
-    postOrder: { ...OP_META.postOrder, lines: lines.postOrder, gen: traversal('postOrder') },
-    preOrderIter:  { ...OP_META.preOrderIter,  lines: lines.preOrderIter,  gen: preOrderIter },
-    inOrderIter:   { ...OP_META.inOrderIter,   lines: lines.inOrderIter,   gen: inOrderIter },
-    postOrderIter: { ...OP_META.postOrderIter, lines: lines.postOrderIter, gen: postOrderIter },
-    nodeInit:  { ...OP_META.nodeInit,  lines: lines.nodeInit,  gen: nodeInit }
-  }
+  setup: withStack(setup, 127),            // seven levels hold at most 127 nodes
+  ops: makeOps(OP_META, lines, { insert, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter, nodeInit })
 };
 
 export const binaryTree = {
+  ...treeDescriptor(OP_META, A),
   id: 'bst',
   label: 'OOP (node objects)',
   title: 'Binary search tree',
-  noun: 'tree',
-  pointerKey: null,
-  animates: true,
-  noSize: true,
-  bounded: false,
-  clearLabel: 'Clear tree',
-  valueOp: 'insert',
   /** The values in the tree (Search and Delete with an empty box pick one of these). */
   values: (S) => {
     const out = [];
@@ -586,14 +528,9 @@ export const binaryTree = {
     walk(S.root);
     return out;
   },
-  opOrder: OP_ORDER,
-  opMeta: OP_META,
   conventions: { default: convention },
   convention: () => convention,
   createView: (stage) => new TreeView(stage, { objects: true }),
   vars: (S) => [['root', ref(S, S.root)]],
-  /** A traversal is started with the root, which reads as a node (or None). */
-  argText: (S, key, a, lang) => (OP_META[key].rootArg ? (a === null ? (lang === 'py' ? 'None' : 'null') : ref(S, a)) : String(a)),
   maxDepth: MAX_DEPTH
 };
-export { MAX_DEPTH, less, same, ORDERS };

@@ -11,25 +11,17 @@
    A step's `hl` is a node number, or { node, cell: [row, column] } to point at one cell of the matrix. */
 
 import { RAISE } from './stack-shared.js';
-import { call } from './call.js';
+import { call, raise } from './call.js';
 import { TreeView } from '../tree-view.js';
-import { less, same } from './binary-tree.js';
+import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, withStack, treeDescriptor } from './tree-shared.js';
 
 const SIZE = 20;
 
-const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
-const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] });
-const iter = (label, py, ocr, locals) => ({ label, iterative: true, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
 const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['node', 'current', 'placed', 'go_left', 'next_node'], assigns: ['root'] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['current'], assigns: [] },
   delete:    { label: 'Delete', name: { py: 'delete', ocr: 'delete' }, kind: 'function', params: ['value'], locals: ['parent', 'current', 'successor', 'kid'], assigns: ['root'] },
-  preOrder:  trav('Pre-order', 'pre_order', 'preOrder'),
-  inOrder:   trav('In-order', 'in_order', 'inOrder'),
-  postOrder: trav('Post-order', 'post_order', 'postOrder'),
-  preOrderIter:  iter('Pre-order', 'pre_order_iterative', 'preOrderIterative', ['stack', 'node', 'kid']),
-  inOrderIter:   iter('In-order', 'in_order_iterative', 'inOrderIterative', ['stack', 'current']),
-  postOrderIter: iter('Post-order', 'post_order_iterative', 'postOrderIterative', ['stack', 'current', 'last', 'top_node', 'right']),
+  ...traversalMeta('node', { pre: ['stack', 'node', 'kid'], in: ['stack', 'current'], post: ['stack', 'current', 'last', 'top_node', 'right'] }),
   // called by the others to read the matrix (not a button): the node below `node` on one side, or None
   child:     { label: 'child', name: { py: 'child', ocr: 'child' }, kind: 'function', params: ['node', 'go_left'], ocrParams: ['node', 'goLeft'], locals: ['column'], assigns: [] }
 };
@@ -119,23 +111,14 @@ const lines = {
     { id: 'rett',    ind: 1, py: 'return True',                           ocr: 'return true' }
   ]
 };
-const walkLines = (fn, ocrFn, order) => {
-  const step = {
-    print: { id: 'print', ind: 2, py: 'print({values}[node])', ocr: 'print(values[node])' },
-    left:  { id: 'left',  ind: 2, py: `{${fn}}({child}(node, True))`,  ocr: `${ocrFn}(child(node, true))` },
-    right: { id: 'right', ind: 2, py: `{${fn}}({child}(node, False))`, ocr: `${ocrFn}(child(node, false))` }
-  };
-  return [
-    { id: 'if', ind: 1, py: 'if node is not None:', ocr: 'if node != null then' },
-    ...order.map((k) => step[k]),
-    { id: 'end', ind: 1, py: null, ocr: 'endif' }
-  ];
-};
-lines.preOrder = walkLines('pre_order', 'preOrder', ['print', 'left', 'right']);
-lines.inOrder = walkLines('in_order', 'inOrder', ['left', 'print', 'right']);
-lines.postOrder = walkLines('post_order', 'postOrder', ['left', 'right', 'print']);
+Object.assign(lines, walkListings({
+  test:  { py: 'node is not None', ocr: 'node != null' },
+  print: { py: 'print({values}[node])', ocr: 'print(values[node])' },
+  left:  { py: '{child}(node, True)', ocr: 'child(node, true)' },
+  right: { py: '{child}(node, False)', ocr: 'child(node, false)' }
+}));
 
-const STACK = { id: 'stack', ind: 1, py: 'stack = Stack()', ocr: 'stack = new Stack()' };
+const STACK = STACK_LINE;
 lines.preOrderIter = [
   STACK,
   { id: 'if',     ind: 1, py: 'if {root} is not None:',              ocr: 'if root != null then' },
@@ -191,8 +174,6 @@ lines.postOrderIter = [
 /* ---------- generators ---------- */
 const start = (S) => { S.visited = []; S.output = []; };
 const showStack = (st) => `[${st.join(', ')}]`;
-const TITLES = { preOrder: 'Pre-order', inOrder: 'In-order', postOrder: 'Post-order' };
-const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
 const emit = (S, n) => { S.output.push(S.values[n]); S.visited.push(n); };
 const at = (n) => (n === null || n === undefined ? undefined : { node: n });
 const val = (S, n) => S.values[n];
@@ -239,8 +220,8 @@ function* insert(S, L, v) {
   const full = node === S.size;
   yield { line: 'full', msg: full ? `Every node number is in use, so there is no room for ${v}.` : `Node number ${node} is within the matrix, so there is room.` };
   if (full) {
-    yield { line: 'raise', msg: 'There is no space in the matrix, so raise an exception.', error: true };
-    return { msg: `The matrix is full, so ${v} was not added.`, error: true };
+    yield { line: 'raise', msg: 'There is no space in the matrix, so raise an exception. It ends insert().', error: true };
+    throw raise('No space in the matrix', `Exception: No space in the matrix. Every node number is in use, so ${v} was not added.`);
   }
   yield { line: 'setv', msg: `Store ${v} as the value of node ${node}.`, hl: at(node) };
   S.values[node] = v;
@@ -385,31 +366,22 @@ function* del(S, L, v) {
   return { msg: `Deleted ${v}.`, ret: true };
 }
 
-const ORDERS = { preOrder: ['print', 'left', 'right'], inOrder: ['left', 'print', 'right'], postOrder: ['left', 'right', 'print'] };
-function* walk(key, S, L, node) {
-  const name = OP_META[key].name.py;
-  yield { line: 'def', msg: `Call ${name}(${node === null ? 'None' : node}).` };
-  yield { line: 'if', msg: node === null ? 'node is empty, so there is nothing to do. Return to the caller.' : `node is ${node}. It holds ${val(S, node)}.`, hl: at(node) };
-  if (node === null) return { msg: '' };
-  for (const part of ORDERS[key]) {
-    if (part === 'print') {
-      yield { line: 'print', msg: `Output ${val(S, node)}.`, hl: at(node) };
-      emit(S, node);
-    } else {
-      const goLeft = part === 'left';
-      yield { line: part, msg: `First ask child() for the ${part} child of node ${node}.`, hl: at(node) };
-      const c = yield* ask(S, L, part, node, goLeft);
-      yield { line: part, msg: `child() returned ${c === null ? 'None' : c}. Call ${name} on it.`, hl: at(node) };
-      yield* call(part, key, walk(key, S, L, c), [c]);
-    }
-  }
-  return { msg: '' };
-}
-const traversal = (key) => function* (S, L, node) {
-  start(S);
-  L.node = node;
-  yield* walk(key, S, L, node);
-  return { msg: outputMsg(key, S) };
+/** How the recursive traversals read the matrix (see walk in tree-shared.js). A place is a node number, or null. */
+const A = {
+  param: 'node',
+  start,
+  root: (S) => S.root,
+  arg: (S, n) => n,
+  hl: (S, n) => at(n),
+  empty: (S, n) => n === null,
+  ifMsg: (S, n) => (n === null ? 'node is empty, so there is nothing to do. Return to the caller.' : `node is ${n}. It holds ${val(S, n)}.`),
+  value: val,
+  visit: emit,
+  *child(S, n, part) {
+    yield { line: part, msg: `First ask child() for the ${part} child of node ${n}.`, hl: at(n) };
+    return yield* ask(S, null, part, n, part === 'left');
+  },
+  callMsg: (S, c, part, name) => `child() returned ${c === null ? 'None' : c}. Call ${name} on it.`
 };
 
 function* preOrderIter(S, L) {
@@ -604,29 +576,19 @@ const convention = {
   init() {
     return { size: SIZE, values: Array(SIZE).fill(null), matrix: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)), root: null, output: [], visited: [] };
   },
-  setup,
-  ops: Object.fromEntries([...OP_ORDER, 'child'].map((k) => [k, { ...OP_META[k], lines: lines[k] || lines.child, gen: { insert, search, delete: del, preOrder: traversal('preOrder'), inOrder: traversal('inOrder'), postOrder: traversal('postOrder'), preOrderIter, inOrderIter, postOrderIter, child: childGen }[k] }]))
+  setup: withStack(setup, SIZE),
+  ops: makeOps(OP_META, lines, { insert, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter, child: childGen })
 };
 
 export const binaryTreeMatrix = {
+  ...treeDescriptor(OP_META, A),
   id: 'bstmatrix',
   label: 'Adjacency matrix',
   title: 'Binary search tree (adjacency matrix)',
-  noun: 'tree',
-  pointerKey: null,
-  animates: true,
-  noSize: true,
-  bounded: false,
-  clearLabel: 'Clear tree',
-  valueOp: 'insert',
   /** The values in the tree (Search and Delete with an empty box pick one of these). */
   values: (S) => S.values.filter((v) => v !== null),
-  opOrder: OP_ORDER,
-  opMeta: OP_META,
   conventions: { default: convention },
   convention: () => convention,
   createView: (stage) => new MatrixTreeView(stage),
-  vars: (S) => [['root', S.root], ['max_size', S.size]],
-  /** A traversal starts at the root node (a node number, or None when the tree is empty). */
-  rootStart: (S) => S.root
+  vars: (S) => [['root', S.root], ['max_size', S.size]]
 };

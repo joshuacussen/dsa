@@ -64,7 +64,7 @@ const style = () => settings.style.value;
 function buildCode() {
   const c = conv();
   const lines = viewOp === 'setup'
-    ? c.setup(lang(), style(), size)
+    ? c.setup(lang(), style(), size, { trav: settings.trav.value })
     : listing(c.ops[viewOp], lang(), style());
   curLines = lines;
   renderListing($('#code'), lines, lang());
@@ -153,8 +153,8 @@ function watchBlocks(showCode) {
   return blocks;
 }
 
-/** An argument as the code would show it (a structure can describe its own, such as a node). */
-const argText = (key, a) => (struct.argText ? struct.argText(S, key, a, lang()) : formatValue(a, lang()));
+/** An argument as the code would show it: a traversal's starting place is described by the structure (Node(50)). */
+const argText = (key, a) => formatValue(struct.opMeta[key].rootArg ? struct.rootArg.arg(S, a) : a, lang());
 /** The line number of a listing line in an operation (0 if it is not there). */
 const lineNo = (key, id) => listing(conv().ops[key], lang(), style()).findIndex((l) => l.id === id) + 1;
 
@@ -219,6 +219,7 @@ function render() {
   $('#next').disabled = !(running ? runner.mode === 'step' : at + 1 < tl.length);
   $('#back').disabled = at < 0;
   $('#skip').disabled = !running;
+  $('#over').disabled = !(running && runner.mode === 'step');
   $$('#tabs button').forEach((b) => (b.disabled = running));
 }
 
@@ -299,7 +300,7 @@ function startOp(key) {
         : String(Math.floor(Math.random() * 99) + 1);
     $('#val').value = '';
   } else if (struct.opMeta[key].rootArg) {
-    arg = struct.rootStart ? struct.rootStart(S) : S.root;      // a traversal starts at the root
+    arg = struct.rootArg.start(S);          // a traversal is called with the root (a node, an index or a node number)
   }
   tl = tl.slice(0, at + 1);                 // starting something new drops any "forward" history
   tl.push({ key, arg, S0: structuredClone(S) });
@@ -372,6 +373,15 @@ function stepForward() {
   }
 }
 
+/** Run the current line to the end, calls and all, and stop at the next line of this function (or its caller). */
+function stepOver() {
+  if (!runner.running) return;
+  const depth = curFrames.length;
+  jumping = true;                           // the steps in between are not shown, so nothing animates
+  runner.advanceUntil((st) => (st.frames || []).length <= depth);
+  jumping = false;
+}
+
 runner.onStep = (st) => {
   curLine = st.line;
   curFrame = st.frame || null;
@@ -401,6 +411,7 @@ runner.onFinish = (v) => {
 
 /* ---------- events ---------- */
 $('#next').addEventListener('click', stepForward);
+$('#over').addEventListener('click', stepOver);
 $('#back').addEventListener('click', stepBack);
 $('#skip').addEventListener('click', () => runner.runAll());
 $('#reset').addEventListener('click', resetState);
@@ -460,13 +471,14 @@ $('#theme').addEventListener('change', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.defaultPrevented) return;
+  const keys = { ArrowRight: ['#next', stepForward], ArrowLeft: ['#back', stepBack], ArrowDown: ['#over', stepOver] };
+  if (!keys[e.key] || e.defaultPrevented) return;
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'select') return;
-  const button = e.key === 'ArrowRight' ? $('#next') : $('#back');
-  if (button.disabled) return;
+  const [button, act] = keys[e.key];
+  if ($(button).disabled) return;          // (so the down arrow scrolls the page as usual when there is nothing to step over)
   e.preventDefault();
-  if (e.key === 'ArrowRight') stepForward(); else stepBack();
+  act();
 });
 
 /* ---------- choosing a structure ---------- */
