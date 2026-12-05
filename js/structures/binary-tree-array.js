@@ -17,8 +17,8 @@ const SIZE = 31;          // the starting size: five levels
 const LIMIT = 127;        // the most it will grow to: seven levels
 
 const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
-const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['index'], rootArg: true, assigns: [] });
-const iter = (label, py, ocr, locals) => ({ label, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
+const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['index'], rootArg: true, recursive: true, assigns: [] });
+const iter = (label, py, ocr, locals) => ({ label, iterative: true, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
 const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['index'], assigns: [] },
   // called by insert when the array is too small (not a button)
@@ -28,9 +28,9 @@ const OP_META = {
   preOrder:  trav('Pre-order', 'pre_order', 'preOrder'),
   inOrder:   trav('In-order', 'in_order', 'inOrder'),
   postOrder: trav('Post-order', 'post_order', 'postOrder'),
-  preOrderIter:  iter('Pre-order (iterative)', 'pre_order_iterative', 'preOrderIterative', ['stack', 'index', 'child']),
-  inOrderIter:   iter('In-order (iterative)', 'in_order_iterative', 'inOrderIterative', ['stack', 'index']),
-  postOrderIter: iter('Post-order (iterative)', 'post_order_iterative', 'postOrderIterative', ['stack', 'index', 'last', 'top_index', 'right'])
+  preOrderIter:  iter('Pre-order', 'pre_order_iterative', 'preOrderIterative', ['stack', 'index', 'child']),
+  inOrderIter:   iter('In-order', 'in_order_iterative', 'inOrderIterative', ['stack', 'index']),
+  postOrderIter: iter('Post-order', 'post_order_iterative', 'postOrderIterative', ['stack', 'index', 'last', 'top_index', 'right'])
 };
 
 /* ---------- listings ---------- */
@@ -523,6 +523,8 @@ export const binaryTreeArray = {
   bounded: false,
   clearLabel: 'Clear tree',
   valueOp: 'insert',
+  /** The values in the tree (Search and Delete with an empty box pick one of these). */
+  values: (S) => S.items.filter((v) => v !== null),
   opOrder: OP_ORDER,
   opMeta: OP_META,
   conventions: { default: convention },

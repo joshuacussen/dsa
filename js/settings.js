@@ -1,7 +1,9 @@
 /* Settings come from the URL (which locks them) or from localStorage (which remembers them).
 
-   ?ds=stack | queue              which data structure to show (hides the navigation)
-   ?impl=array | linear | circular  which implementation of it (hides the selector)
+   ?ds=stack | queue | tree       which data structure to show (hides the navigation)
+   ?impl=array | linked | linear | circular | bst | bstarray | bstmatrix
+                                  which implementation of it (hides the selector); see README.md
+   ?trav=recursive | iterative    trees: which way the traversals are written (hides the switch)
    ?top=last-item | next-free     which convention the stack's top pointer uses
    ?rear=last-item | next-free    which convention the queue's rear pointer uses
    ?empty=keep | reset            linear queue: what happens to the pointers when it empties
@@ -35,7 +37,11 @@ const ALIASES = {
   next: 'next-free',
   nextfree: 'next-free',
   continue: 'keep',
-  carryon: 'keep'
+  carryon: 'keep',
+  recursive: 'rec',
+  recursion: 'rec',
+  iterative: 'iter',
+  iteration: 'iter'
 };
 
 function read(key) {
@@ -94,6 +100,7 @@ export const settings = {
   rear: choice('rear', ['last-item', 'next-free'], 'last-item'),
   empty: choice('empty', ['keep', 'reset'], 'keep'),
   style: choice('style', ['oop', 'proc'], 'oop'),
+  trav: choice('trav', ['rec', 'iter'], 'rec'),
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,
   stack,

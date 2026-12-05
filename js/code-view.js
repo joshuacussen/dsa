@@ -13,7 +13,7 @@ const KW = {
 };
 
 export function highlight(text, lang) {
-  const re = new RegExp('("[^"]*")|\\b(' + KW[lang].join('|') + ')\\b|\\b(Exception)\\b|\\b(\\d+)\\b', 'g');
+  const re = new RegExp('("[^"]*")|(?<!\\.)\\b(' + KW[lang].join('|') + ')\\b|\\b(Exception)\\b|\\b(\\d+)\\b', 'g');
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(re, (m, s, k, f, n) =>
       s ? `<span class="t-str">${s}</span>` :

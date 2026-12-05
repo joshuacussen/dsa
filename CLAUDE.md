@@ -17,7 +17,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 
 ## Current state
 
-Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. A **binary search tree** (nav "Binary tree", `?ds=tree`) is built; the general "Tree" nav entry stays disabled.
+Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. A **binary search tree** (nav "Binary tree", `?ds=tree`) is built in three implementations (node objects, array, adjacency matrix); the general "Tree" nav entry (`#navSoon`) stays disabled and hides with the rest of the nav when `?ds=` is set.
 
 Three levels: a *structure* (stack, queue) has *implementations* (queue: linear, circular), and an
 implementation has *conventions*. The nav picks the structure, an Implementation selector picks the
@@ -50,6 +50,7 @@ messages describe outcomes only (for example "Pushed 7."), never the implementat
 - `js/structures/index.js` — registry: structure → implementations. Each implementation descriptor carries its title, ops, conventions, optional `options` and `convention(get)` (when several settings pick the convention), `createView` and `vars(S)`; `main.js` is structure-agnostic
 - `js/svg-stage.js` — reusable SVG drawing area (`rect`, `text`, `line`, `arrow`, `group`, `fit`) that scales to its container; `js/linked-view.js` draws linked stacks and queues on it (`tail: true` adds the tail pointer; trees will reuse the stage)
 - `js/stack-view.js`, `js/queue-view.js` — draw slots; ask the convention for `slot(S, i) -> {kind, text}`
+- `js/tree-view.js` — `TreeView` (trees on the SVG stage); `js/structures/binary-tree.js`, `binary-tree-array.js`, `binary-tree-matrix.js` — the three tree implementations (see Binary tree notes)
 - `js/code-view.js` — expands listing tokens (`{top}`, `{items}`, `{size}`), adds headers, colours code
 - `js/settings.js` — URL params (lock a setting) and localStorage (remember it)
 - `js/structures/stack*.js` — one file per convention, registered in `stack.js`
@@ -86,29 +87,31 @@ by container query was removed because Joshua did not like the size changing. Th
 card (`#stepCard`, labelled "Step back" / "Step forward"), in the main column under the operations; it is hidden with the code. Joshua uses it both
 projected in lessons and on students' laptops/Chromebooks.
 
-## Decisions for trees (agreed with Joshua, not built yet)
+## Decisions for trees (agreed with Joshua, built)
 
-- Trees up to **five levels** (31 nodes) must fit (now seven; see Binary tree notes). Draw large structures (trees, linked lists) in a
-  reusable **SVG stage** that scales to fit its container, with zoom/pan if needed; stack and queue
-  keep their current HTML views.
-- Recursive traversals need a **stack of call frames** (the current call panel shows one callee, so
-  it will become a stack of frames that grows as the recursion goes deeper).
-- Also show the tree's **array representation** alongside the tree.
+- Large structures (trees, linked lists) are drawn in the reusable **SVG stage**, which scales to fit; zoom/pan only if needed later. Stack and queue keep their HTML views.
+- Recursion shows as a **stack of call frames** in the call stack card.
+- The array implementation draws the tree with its **array** underneath; the matrix one draws the **adjacency matrix** underneath.
 
 ## Next steps (Joshua's wishes)
 
-1. Queue implementations still to build: linear **shuffle-down** (front fixed at 0, dequeue loops to
-   move items left; needs loop lines and a loop variable in listings), and **linked** queues:
-   head and tail pointers with object nodes (`node.next`), and an array-based linked list with a
-   free list (A Level). Only the good linked design for now (no head-only version). Linked stacks
-   too. A linked view needs nodes and arrows. Joshua says linked lists are A Level only.
-   Possible extra circular variants (spare slot, or front + length with no rear) only if wanted;
-   he teaches the length attribute (see below).
-2. Trees and binary trees (insert, delete, pre/in/post-order traversal).
+1. Still to build for queues: linear **shuffle-down** (front fixed at 0, dequeue loops to move items left)
+   and an array-based linked list with a free list (A Level). Possible extra circular variants (spare slot,
+   or front + length with no rear) only if wanted; he teaches the length attribute (see below).
+   Linked lists are A Level only.
+2. Agreed after the design review (December 2026), not done yet: each call frame gets its **own local
+   variables** (today a callee shows only its parameters, so `column` in the matrix's `child()` and
+   `grow()`'s locals are invisible, and `grow()` writes into its caller's `L`); **exceptions raised inside a
+   call** modelled properly (today `call()` only passes back `ret`, so `grow()` signals a raise by returning
+   false); the node-object tree's seven-level limit is not in its code, so it should be a plain message, not an
+   error on a code line; the `Stack` class the iterative traversals use is not shown in setup; the three tree
+   files repeat much of their code (traversals, messages, helpers; `less`/`same` live in `binary-tree.js`) and
+   should share a module; `rootArg`/`rootStart`/`argText` overlap. A "Step over" button would help long
+   operations (a matrix in-order on 11 nodes is 755 steps).
 3. Searching and sorting algorithm visualisers later, hence the repo name.
 4. Ideas not yet built: predict-then-reveal mode ("what will the stack look like after these
-   operations?"), linked-list-based variants, per-structure drawing in a separate view file.
-5. Views share an informal interface (`build(size)`, `render(S, convention, hl)`); trees will need a different one.
+   operations?"), a recursive delete for trees.
+5. Views share an informal interface (`build(size)`, `render(S, convention, hl, opts)`).
 6. Queue is drawn as a row, not a ring; a ring view would suit the circular idea.
 
 ## Linked stack and queue notes
@@ -140,8 +143,16 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 
 ## Binary tree notes
 
-`structures/binary-tree.js` (descriptor `bst`) and `js/tree-view.js` (`TreeView` on the SVG stage). Ops: insert, search (iterative, with `while`), and recursive pre/in/post-order. State `{ root, nextId, nodes: {id: {id, data, left, right}}, fresh, output, visited }`. Layout uses fixed slots (children of index i at 2i+1 and 2i+2), so the array drawn underneath matches the tree. Depth is capped at **seven levels** (`MAX_DEPTH = 6`, was five); an insert below that raises an error step and the unplaced node is discarded. Nodes are laid out by in-order rank (one slot each, a row per level) rather than fixed binary slots, so a deep tree is only as wide as it has nodes; inserts and deletes can slide nodes along (animated), and the top row is kept free for a node still being built. **Recursion:** `call()` nests, so each step has `frames` (outermost first) plus the innermost `frame`/`from`/`args`; main.js keeps `curFrames` and the call stack card lists them. Traversal ops have `rootArg: true` (main.js passes `S.root`), and descriptors may supply `argText(S, key, a, lang)` for frame names such as `in_order(Node(50))`. **Delete** is iterative in both implementations: the node-object version tracks `parent`, swaps in the in-order successor when there are two children, then links the parent past the node (unlinked nodes are pruned by `start(S)` at the next operation); the array version keeps copying the smallest value on the right (or largest on the left) up into the slot until the end of the chain is a leaf, so nothing ever has to shift. A recursive delete is not built.
+Three implementations of a binary search tree, chosen with the Implementation selector (`?impl=`):
 
-The tree has three implementations: `bstmatrix` ("Adjacency matrix", `binary-tree-matrix.js`) is described at the end of this section; `bst` ("OOP (node objects)") and `bstarray` (`binary-tree-array.js`, items at 2i+1 / 2i+2 in an array that **starts at 31 slots and grows** (2n+1, another level) through a `grow()` call frame, with a copy loop, when insert needs a slot past the end, up to 127 slots = seven levels, then `grow()` raises; `ArrayTreeView` adapts it to `TreeView`, traversal frames take an index, `rootStart` on the descriptor gives the starting argument). Each has recursive and **iterative** traversals (`preOrderIter` etc., a `Stack` object holding nodes or indices, shown in the watch window as `stack = [Node(50), ...]`). The listings assume a `Stack` class with push/pop/peek/is_empty. The two look different on purpose: `bst` draws node objects (left pointer | data | right pointer, arrows, a `root` pointer, no array; `TreeView` with `{ objects: true }`, sized to the levels in use) and `bstarray` draws circles with the array underneath. The tree view has an **Output** area (shown only once something has printed) (`.output`, one chip per printed value, newest marked), filled as a traversal prints.
+- `bst`, "OOP (node objects)", `structures/binary-tree.js`: nodes `{id, data, left, right}`, a `root`, a Node constructor call frame like the linked lists. Drawn as node objects (left pointer | data | right pointer, arrows, a `root` pointer, no array): `TreeView` with `{ objects: true }`.
+- `bstarray`, "Array", `binary-tree-array.js`: values at index i with children at 2i+1 and 2i+2. The array **starts at 31 slots** (five levels) and insert calls a `grow()` frame (new array of 2n+1, copy loop) when it needs a slot past the end, up to 127 (seven levels); then `grow()` raises. Drawn as circles with the array underneath (`ArrayTreeView` adapts the state to `TreeView`).
+- `bstmatrix`, "Adjacency matrix", `binary-tree-matrix.js`: `values[n]` is node n's value (the first free number is reused), `matrix[parent][child] = 1` per edge, `root` is a node number. The matrix does not say left or right, so a `child(node, go_left)` function (a call frame, no button; `ocrParams` gives `goLeft`) scans the row and compares values, and every other operation calls it; the scanned cell is highlighted (`hl` can be `{ node, cell: [row, column] }`). Fixed at 20 nodes (growing would copy n by n cells), so a full matrix raises. Drawn as circles with the matrix underneath (`MatrixTreeView`, through `TreeView`'s `below` hook).
 
-**Adjacency matrix tree** (`bstmatrix`): `values[n]` is the value of node number n (first free slot is reused), `matrix[parent][child] = 1` for each edge, `root` is a node number. The matrix does not store left or right: a `child(node, go_left)` function (a call frame, not a button, `ocrParams` gives `goLeft`) scans the row and compares values, and every other operation calls it, so the call stack shows `child(1, False)` frames and the matrix row being scanned is highlighted (`hl` can be `{ node, cell: [row, column] }`). Fixed capacity of 20 nodes (`SIZE`), no growth (copying an n by n matrix would take hundreds of steps); a full matrix raises. `MatrixTreeView` adapts it to `TreeView`, which has a `below` hook for the matrix drawing. All ops exist, recursive and iterative, delete included.
+Operations in all three: insert, search, delete (all iterative), and pre-, in- and post-order traversals written **recursively** (each call a frame; `call()` nests, so steps carry `frames`, and `curFrames` in main.js drives the call stack card) or **iteratively** (a `Stack` object of nodes, indices or node numbers, shown in the watch window as `stack = [...]`; the listings assume a `Stack` class with push/pop/peek/is_empty). The **Recursive / Iterative switch** (`#travWrap`, `settings.trav`, `?trav=recursive|iterative`) picks which traversals are offered: op metadata marks them `recursive: true` or `iterative: true`, `visibleOps()` in main.js filters the buttons and code tabs, and `counterpart()` keeps the listing in view when switching. Iterative ops have the same labels; their keys end in `Iter`.
+
+Traversal ops have `rootArg: true`: main.js passes `struct.rootStart(S)` if there is one, else `S.root`; `argText(S, key, a, lang)` lets a descriptor name an argument (`in_order(Node(50))`). Descriptors also give `values(S)`, so Search and Delete with an empty box pick a value that is in the tree (chosen before the operation starts, so replay still works).
+
+Delete: node objects track `parent`, copy in the in-order successor when there are two children, then link the parent past the node (unlinked nodes are pruned by `start(S)` at the next operation); the array keeps copying the smallest value on the right (or largest on the left) up into the slot until the end of the chain is a leaf, so nothing shifts; the matrix does the node-object algorithm with 0s and 1s.
+
+Drawing: nodes are laid out by **in-order rank** (one slot each, a row per level), so a tree is only as wide as it has nodes, however deep; inserts and deletes can slide nodes along (animated); the top row is kept free for a node still being built. Seven levels at most for node objects and the array (`MAX_DEPTH = 6`); the matrix is limited by its 20 nodes instead. The tree view has an **Output** area (`.output`, one chip per printed value, newest marked), hidden (but keeping its space) until something has printed. `Runner.runAll` (Finish, hidden-code mode) allows up to 200,000 steps; a matrix traversal takes thousands.

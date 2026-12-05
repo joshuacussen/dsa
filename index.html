@@ -16,15 +16,15 @@
 <script type="importmap">
 {
   "imports": {
-    "./js/code-view.js": "./js/code-view.js?v=425feb40",
+    "./js/code-view.js": "./js/code-view.js?v=a1bcfd0a",
     "./js/engine.js": "./js/engine.js?v=d2def079",
     "./js/linked-view.js": "./js/linked-view.js?v=b720e76a",
     "./js/queue-view.js": "./js/queue-view.js?v=ccacca06",
-    "./js/settings.js": "./js/settings.js?v=eb445b99",
+    "./js/settings.js": "./js/settings.js?v=5daef7a8",
     "./js/stack-view.js": "./js/stack-view.js?v=88af6324",
-    "./js/structures/binary-tree-array.js": "./js/structures/binary-tree-array.js?v=74afe2ab",
-    "./js/structures/binary-tree-matrix.js": "./js/structures/binary-tree-matrix.js?v=87ae6165",
-    "./js/structures/binary-tree.js": "./js/structures/binary-tree.js?v=832b106e",
+    "./js/structures/binary-tree-array.js": "./js/structures/binary-tree-array.js?v=ba7b52c9",
+    "./js/structures/binary-tree-matrix.js": "./js/structures/binary-tree-matrix.js?v=b38b08be",
+    "./js/structures/binary-tree.js": "./js/structures/binary-tree.js?v=685d121d",
     "./js/structures/call.js": "./js/structures/call.js?v=5c0ef1e3",
     "./js/structures/index.js": "./js/structures/index.js?v=f79d9ee3",
     "./js/structures/linear-queue.js": "./js/structures/linear-queue.js?v=13641d47",
@@ -53,7 +53,7 @@
     <h1>Data structure visualiser</h1>
     <nav aria-label="Data structures" id="nav">
       <!-- Stack and queue buttons are added by main.js -->
-      <button disabled title="Coming soon">Tree</button>
+      <button disabled title="Coming soon" id="navSoon">Tree</button>
     </nav>
     <div class="actions">
       <label class="small" id="codeSizeWrap">Code size
@@ -80,6 +80,12 @@
       </div>
 
       <div class="row">
+        <span class="small" id="travWrap">Traversals
+          <span class="seg" role="group" aria-label="Traversals">
+            <button type="button" data-trav="rec" aria-pressed="true">Recursive</button>
+            <button type="button" data-trav="iter" aria-pressed="false">Iterative</button>
+          </span>
+        </span>
         <label class="small" id="implWrap">Implementation
           <select id="impl" aria-label="Implementation"></select>
         </label>
@@ -157,6 +163,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=0f6b2288"></script>
+<script type="module" src="js/main.js?v=74839d0f"></script>
 </body>
 </html>

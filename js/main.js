@@ -47,6 +47,15 @@ let lastSnap = new Map(), changed = new Map();
 let intro = true;
 
 const conv = () => conventionFor(struct, (k) => settings[k].value);
+/** Whether this implementation has traversals written both ways (so the Recursive/Iterative switch applies). */
+const hasVariants = () => struct.opOrder.some((k) => struct.opMeta[k].iterative);
+/** The operations to offer: all of them, except the traversals written the other way. */
+const visibleOps = () => struct.opOrder.filter((k) => {
+  const m = struct.opMeta[k];
+  return settings.trav.value === 'iter' ? !m.recursive : !m.iterative;
+});
+/** The same traversal written the other way (pre_order and pre_order_iterative), so a switch keeps your place. */
+const counterpart = (k) => (k.endsWith('Iter') ? k.slice(0, -4) : struct.opMeta[k + 'Iter'] ? k + 'Iter' : k);
 const lang = () => settings.lang.value;
 const style = () => settings.style.value;
 
@@ -61,7 +70,7 @@ function buildCode() {
 
   const tabs = $('#tabs');
   tabs.innerHTML = '';
-  [...struct.opOrder, 'setup'].forEach((k) => {
+  [...visibleOps(), 'setup'].forEach((k) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.view = k;
@@ -187,6 +196,7 @@ function render() {
   $('#pointer').disabled = running;
   $('#option').disabled = running;
   $('#impl').disabled = running;
+  $$('[data-trav]').forEach((b) => (b.disabled = running));
   $('#next').disabled = !(running ? runner.mode === 'step' : at + 1 < tl.length);
   $('#back').disabled = at < 0;
   $('#skip').disabled = !running;
@@ -215,6 +225,9 @@ function applyVisibility() {
   $('#optionWrap').hidden = !opt || settings[opt.key].locked;
   $('#implWrap').hidden = Object.keys(group.implementations).length < 2 || implSetting.locked;
   $$('#nav [data-ds]').forEach((b) => { b.hidden = settings.ds.locked; });
+  $('#navSoon').hidden = settings.ds.locked;
+  $('#travWrap').hidden = !hasVariants() || settings.trav.locked;
+  $$('[data-trav]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trav === settings.trav.value)));
   $('#langSeg').hidden = settings.lang.locked;
   $('#styleSeg').hidden = settings.style.locked;
   document.body.classList.toggle('no-vars', !settings.vars);
@@ -259,7 +272,12 @@ function startOp(key) {
   let arg;
   if ((struct.opMeta[key].params || []).includes('value')) {
     const raw = $('#val').value.trim();
-    arg = raw === '' ? String(Math.floor(Math.random() * 99) + 1) : raw;
+    // An empty box means "pick for me": something new to add, or something that is there to find or remove.
+    // (It is picked now, before the operation starts, so that stepping back replays the same value.)
+    const there = key !== struct.valueOp && struct.values ? struct.values(S) : [];
+    arg = raw !== '' ? raw
+      : there.length ? there[Math.floor(Math.random() * there.length)]
+        : String(Math.floor(Math.random() * 99) + 1);
     $('#val').value = '';
   } else if (struct.opMeta[key].rootArg) {
     arg = struct.rootStart ? struct.rootStart(S) : S.root;      // a traversal starts at the root
@@ -439,7 +457,7 @@ function setStructure(dsId, implId) {
   implSetting = implementation(dsId, ids, group.defaultImpl);
   if (implId && !implSetting.locked) implSetting = { value: implId, locked: false };
   struct = group.implementations[implSetting.value];
-  viewOp = struct.opOrder[0];
+  viewOp = visibleOps()[0];
   view = struct.createView($('#stage'));
 
   $('#h-ds').textContent = struct.title;
@@ -472,9 +490,14 @@ function setStructure(dsId, implId) {
   }
   applyVisibility();
 
+  buildOpButtons();
+  resetState();
+}
+
+function buildOpButtons() {
   const ops = $('#opBtns');
   ops.innerHTML = '';
-  struct.opOrder.forEach((k) => {
+  visibleOps().forEach((k) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
@@ -483,8 +506,17 @@ function setStructure(dsId, implId) {
     b.addEventListener('click', () => startOp(k));
     ops.appendChild(b);
   });
-  resetState();
 }
+
+/* Recursive or iterative traversals: only changes which buttons and listings are offered, so the tree stays. */
+$$('[data-trav]').forEach((b) => b.addEventListener('click', () => {
+  if (runner.running || settings.trav.value === b.dataset.trav) return;
+  update('trav', b.dataset.trav);
+  if (!visibleOps().includes(viewOp) && viewOp !== 'setup') viewOp = counterpart(viewOp);
+  buildOpButtons();
+  applyVisibility();
+  buildCode(); render();
+}));
 
 /* ---------- layout: draggable divider and zoom ---------- */
 const SPLIT_MIN = 0.25, SPLIT_MAX = 0.75, SPLIT_DEFAULT = 0.5;

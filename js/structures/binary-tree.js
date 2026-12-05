@@ -20,13 +20,13 @@ const OP_META = {
   insert:    { label: 'Insert',    name: { py: 'insert',     ocr: 'insert' },    kind: 'procedure', params: ['value'], locals: ['new_node', 'current', 'placed'], assigns: ['root'] },
   search:    { label: 'Search',    name: { py: 'search',     ocr: 'search' },    kind: 'function',  params: ['value'], locals: ['current'], assigns: [] },
   delete:    { label: 'Delete',    name: { py: 'delete',     ocr: 'delete' },    kind: 'function',  params: ['value'], locals: ['parent', 'current', 'successor', 'child'], assigns: ['root'] },
-  preOrder:  { label: 'Pre-order', name: { py: 'pre_order',  ocr: 'preOrder' },  kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
-  inOrder:   { label: 'In-order',  name: { py: 'in_order',   ocr: 'inOrder' },   kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
-  postOrder: { label: 'Post-order', name: { py: 'post_order', ocr: 'postOrder' }, kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
+  preOrder:  { label: 'Pre-order', name: { py: 'pre_order',  ocr: 'preOrder' },  kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] },
+  inOrder:   { label: 'In-order',  name: { py: 'in_order',   ocr: 'inOrder' },   kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] },
+  postOrder: { label: 'Post-order', name: { py: 'post_order', ocr: 'postOrder' }, kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] },
   // the same traversals with a loop and a stack of nodes instead of recursion
-  preOrderIter:  { label: 'Pre-order (iterative)',  name: { py: 'pre_order_iterative',  ocr: 'preOrderIterative' },  kind: 'procedure', params: [], locals: ['stack', 'node'], assigns: [] },
-  inOrderIter:   { label: 'In-order (iterative)',   name: { py: 'in_order_iterative',   ocr: 'inOrderIterative' },   kind: 'procedure', params: [], locals: ['stack', 'current'], assigns: [] },
-  postOrderIter: { label: 'Post-order (iterative)', name: { py: 'post_order_iterative', ocr: 'postOrderIterative' }, kind: 'procedure', params: [], locals: ['stack', 'current', 'last', 'top_node'], assigns: [] },
+  preOrderIter:  { label: 'Pre-order', iterative: true,  name: { py: 'pre_order_iterative',  ocr: 'preOrderIterative' },  kind: 'procedure', params: [], locals: ['stack', 'node'], assigns: [] },
+  inOrderIter:   { label: 'In-order', iterative: true,   name: { py: 'in_order_iterative',   ocr: 'inOrderIterative' },   kind: 'procedure', params: [], locals: ['stack', 'current'], assigns: [] },
+  postOrderIter: { label: 'Post-order', iterative: true, name: { py: 'post_order_iterative', ocr: 'postOrderIterative' }, kind: 'procedure', params: [], locals: ['stack', 'current', 'last', 'top_node'], assigns: [] },
   // the Node constructor, called by insert (__init__ in Python, new in ERL, whose parameter is pData)
   nodeInit:  { label: 'Node', name: { py: '__init__', ocr: 'new' }, kind: 'procedure', ctor: true, params: ['data'], ocrParams: ['pData'], assigns: [] }
 };
@@ -579,6 +579,13 @@ export const binaryTree = {
   bounded: false,
   clearLabel: 'Clear tree',
   valueOp: 'insert',
+  /** The values in the tree (Search and Delete with an empty box pick one of these). */
+  values: (S) => {
+    const out = [];
+    const walk = (id) => { if (id === null || !S.nodes[id]) return; out.push(S.nodes[id].data); walk(S.nodes[id].left); walk(S.nodes[id].right); };
+    walk(S.root);
+    return out;
+  },
   opOrder: OP_ORDER,
   opMeta: OP_META,
   conventions: { default: convention },

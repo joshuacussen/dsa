@@ -18,8 +18,8 @@ import { less, same } from './binary-tree.js';
 const SIZE = 20;
 
 const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
-const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['node'], rootArg: true, assigns: [] });
-const iter = (label, py, ocr, locals) => ({ label, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
+const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['node'], rootArg: true, recursive: true, assigns: [] });
+const iter = (label, py, ocr, locals) => ({ label, iterative: true, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
 const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['node', 'current', 'placed', 'go_left', 'next_node'], assigns: ['root'] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['current'], assigns: [] },
@@ -27,9 +27,9 @@ const OP_META = {
   preOrder:  trav('Pre-order', 'pre_order', 'preOrder'),
   inOrder:   trav('In-order', 'in_order', 'inOrder'),
   postOrder: trav('Post-order', 'post_order', 'postOrder'),
-  preOrderIter:  iter('Pre-order (iterative)', 'pre_order_iterative', 'preOrderIterative', ['stack', 'node', 'kid']),
-  inOrderIter:   iter('In-order (iterative)', 'in_order_iterative', 'inOrderIterative', ['stack', 'current']),
-  postOrderIter: iter('Post-order (iterative)', 'post_order_iterative', 'postOrderIterative', ['stack', 'current', 'last', 'top_node', 'right']),
+  preOrderIter:  iter('Pre-order', 'pre_order_iterative', 'preOrderIterative', ['stack', 'node', 'kid']),
+  inOrderIter:   iter('In-order', 'in_order_iterative', 'inOrderIterative', ['stack', 'current']),
+  postOrderIter: iter('Post-order', 'post_order_iterative', 'postOrderIterative', ['stack', 'current', 'last', 'top_node', 'right']),
   // called by the others to read the matrix (not a button): the node below `node` on one side, or None
   child:     { label: 'child', name: { py: 'child', ocr: 'child' }, kind: 'function', params: ['node', 'go_left'], ocrParams: ['node', 'goLeft'], assigns: [] }
 };
@@ -618,6 +618,8 @@ export const binaryTreeMatrix = {
   bounded: false,
   clearLabel: 'Clear tree',
   valueOp: 'insert',
+  /** The values in the tree (Search and Delete with an empty box pick one of these). */
+  values: (S) => S.values.filter((v) => v !== null),
   opOrder: OP_ORDER,
   opMeta: OP_META,
   conventions: { default: convention },

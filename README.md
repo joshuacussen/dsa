@@ -3,9 +3,16 @@
 Interactive, browser-based visualisations for teaching data structures (and, later, algorithms).
 No build step: plain HTML, CSS and JavaScript modules.
 
-Currently: an **array-based stack**, a **circular queue** and a **linear queue** (moving pointers), each with
-two pointer conventions (`top` or `rear` = last item or next free slot), Python or OCR ERL (Exam Reference Language), and
-OOP or procedural code.
+Currently:
+
+- **Stacks**: array-based (two conventions for `top`: last item or next free slot) and linked list (A Level).
+- **Queues**: linear and circular arrays (two conventions for `rear`), and linked list with `head` and `tail` (A Level).
+- **Binary search tree**, in three implementations: node objects, an array (children at 2i+1 and 2i+2) and an
+  adjacency matrix. Insert, search, delete, and pre-, in- and post-order traversals written either recursively or
+  iteratively (with a stack), with the recursion shown as a call stack.
+
+All code is shown in Python or OCR ERL (Exam Reference Language), as OOP or procedural code, and can be stepped
+through line by line (forwards and backwards) with a watch window and call stack.
 
 ## Running locally
 
@@ -26,7 +33,8 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | Option | Effect |
 |---|---|
 | `?ds=stack`, `?ds=queue` or `?ds=tree` | Which structure to show (hides the navigation) |
-| `?impl=array` or `?impl=linked` (stack), `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue), `?ds=tree` or `?impl=bst` (binary search tree, node objects) `?ds=tree&impl=bstarray` (binary search tree, array) or `?ds=tree&impl=bstmatrix` (binary search tree, adjacency matrix) | Which implementation (hides the selector). Alone, it also picks the structure |
+| `?impl=array` or `?impl=linked` (stack); `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue); `?impl=bst` (node objects), `?impl=bstarray` (array) or `?impl=bstmatrix` (adjacency matrix) for the binary search tree | Which implementation (hides the selector). Alone, it also picks the structure (`linked` alone means the stack) |
+| `?trav=recursive` or `?trav=iterative` | Trees: whether the traversals are written recursively or with a loop and a stack (hides the switch) |
 | `?top=last-item` or `?top=next-free` | Which convention the stack's `top` uses |
 | `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |
 | `?empty=keep` or `?empty=reset` | Linear queue: whether the pointers go back to the start when it empties |
@@ -47,8 +55,10 @@ Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&
 - `js/structures/` — one file per variant (`stack-last-item.js`, `queue-next-free.js`, `linear-queue.js`, ...), grouped into structures and implementations in `index.js`
 - `js/engine.js` — runs an operation step by step, automatically, or all at once
 - `js/stack-view.js`, `js/queue-view.js` — draw each structure
+- `js/tree-view.js` — draws a tree (node objects, or circles with the array or adjacency matrix under it)
 - `js/watch-view.js` — the watch window
 - `js/svg-stage.js`, `js/linked-view.js` — the SVG drawing area and the linked stack and queue drawn on it
+- `js/structures/binary-tree*.js` — the three tree implementations
 - `js/code-view.js` — expands code listings for the chosen language and style
 - `js/settings.js` — URL options and remembered settings
 - `tools/stamp.mjs` — writes the cache-busting versions into `index.html`

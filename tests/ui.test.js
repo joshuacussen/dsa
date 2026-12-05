@@ -1160,7 +1160,7 @@ test('binary tree: the navigation offers it, and it starts empty with its five o
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');
   assert.equal(await page.locator('#h-ds').textContent(), 'Binary search tree');
-  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order', 'Pre-order (iterative)', 'In-order (iterative)', 'Post-order (iterative)']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order']);
   assert.equal(await page.locator('#sizeWrap').isVisible(), false);
   assert.equal(await page.locator('#stage .tnode').count(), 0);
   assert.equal(await page.locator('#stage .tcell').count(), 0, 'node objects have no array under them');
@@ -1308,7 +1308,7 @@ test('binary tree: ?impl=bst picks it, the unused controls are hidden, and the c
 });
 
 test('binary tree: the iterative traversals give the same output, with the stack of nodes in the watch window', async () => {
-  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop');
+  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop&trav=iterative');
   await buildTree(page, ['50', '30', '70', '20']);
   await op(page, 'inOrderIter');
   let sawStack = false;
@@ -1440,5 +1440,59 @@ test('adjacency matrix tree: a 1 for each edge, child() runs as a frame, and del
   await page.click('#tabs [data-view="insert"]');
   assert.match(await page.locator('#code').innerText(), /self\.matrix\[current\]\[node\] = 1/);
   assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: the Recursive/Iterative switch swaps the traversal buttons and listings, and keeps the tree', async () => {
+  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop');
+  assert.equal(await page.locator('#travWrap').isVisible(), true);
+  await buildTree(page, ['50', '30', '70']);
+  await page.click('#tabs [data-view="inOrder"]');
+  await page.click('[data-trav="iter"]');
+  assert.equal(await page.locator('[data-trav="iter"]').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order']);
+  assert.equal(await page.locator('[data-op="inOrderIter"]').count(), 1);
+  assert.equal(await page.locator('[data-op="inOrder"]').count(), 0);
+  assert.match(await page.locator('#code').innerText(), /def in_order_iterative\(self\):/, 'the listing shown follows the switch');
+  assert.deepEqual((await treeValues(page)).sort(), ['30', '50', '70'], 'the tree is kept');
+  await finishOp(page, 'inOrderIter');
+  assert.equal(await msg(page), 'In-order: 30, 50, 70');
+  await page.click('[data-trav="rec"]');
+  assert.equal(await page.locator('[data-op="inOrder"]').count(), 1);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('binary tree: ?trav=iterative fixes the traversals and hides the switch; stacks and queues never show it', async () => {
+  let page = await open('ds=tree&trav=iterative');
+  assert.equal(await page.locator('#travWrap').isVisible(), false);
+  assert.equal(await page.locator('[data-op="preOrderIter"]').count(), 1);
+  await page.ctx.close();
+  page = await open('ds=stack');
+  assert.equal(await page.locator('#travWrap').isVisible(), false);
+  await page.ctx.close();
+});
+
+test('binary tree: Search and Delete with an empty box pick a value that is in the tree', async () => {
+  const page = await open('ds=tree&impl=bstmatrix');
+  await buildTree(page, ['50', '30', '70']);
+  for (let i = 0; i < 4; i++) {
+    await finishOp(page, 'search');
+    assert.match(await msg(page), /^Found (50|30|70)\.$/);
+  }
+  await finishOp(page, 'delete');
+  assert.match(await msg(page), /^Deleted (50|30|70)\.$/);
+  await page.ctx.close();
+});
+
+test('a link that fixes the structure hides the whole navigation, the placeholder included', async () => {
+  const page = await open('ds=tree');
+  assert.equal(await page.locator('#navSoon').isVisible(), false);
+  await page.ctx.close();
+});
+
+test('ERL: a keyword after a dot is a name (node.next), not a keyword', async () => {
+  const page = await open('impl=linked&lang=ocr&code=on');
+  assert.deepEqual(await page.locator('#code .t-kw').allTextContents(), ['public', 'procedure', 'new', 'endprocedure']);
   await page.ctx.close();
 });
