@@ -18,8 +18,8 @@ import { SvgStage } from './svg-stage.js';
 
 const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 72, R = 21, CELL_H = 34, PER_ROW = 16;
 // the tree's area when there is a data area under it: room for five levels at full size, then it scales down
-// (its top left corner is fixed just outside where the root is drawn, so a tree never slides about inside it)
-const TREE_X = SLOT_W / 2 - R - 14, TREE_Y = ROW_Y - R - 14, TREE_W = W + 40, TREE_H = 4 * ROW_Y + 2 * R + 40;
+// (its top is fixed just above where the root is drawn, so a tree never slides up or down inside it)
+const TREE_Y = ROW_Y - R - 14, TREE_W = W + 40, TREE_H = 4 * ROW_Y + 2 * R + 40;
 
 /** The array under the tree, 16 slots to a row (more slots add rows below, so a slot never moves). */
 export function drawArray({ g, S, hl, pos }) {
@@ -124,7 +124,7 @@ export class TreeView {
     }
 
     const from = g.settled;
-    const box = g.fit({ minWidth: 7 * O_SLOT, minHeight: Math.max(3, levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60, defer: true, align: 'start' });
+    const box = g.fit({ minWidth: 7 * O_SLOT, minHeight: Math.max(3, levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60, defer: true, align: 'center' });
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, arrows);
     this.finish(S, opts, { nodes, arrows, prev, from, box });
@@ -146,11 +146,12 @@ export class TreeView {
   }
 
   /** Widen or heighten a viewBox to the tree area's fixed shape, so the area keeps its size on the page and a
-      big tree is drawn smaller instead (the extra room goes on the right and at the bottom). */
+      big tree is drawn smaller instead. The tree is centred across the area; its top stays where it is. */
   fixedShape(b) {
     const ratio = TREE_H / TREE_W;
-    const w = Math.max(TREE_W, b.x + b.w - TREE_X), h = Math.max(TREE_H, b.y + b.h - TREE_Y);
-    return h / w > ratio ? { x: TREE_X, y: TREE_Y, w: h / ratio, h } : { x: TREE_X, y: TREE_Y, w, h: w * ratio };
+    let w = Math.max(TREE_W, b.w), h = Math.max(TREE_H, b.y + b.h - TREE_Y);
+    if (h / w > ratio) w = h / ratio; else h = w * ratio;
+    return { x: b.x + b.w / 2 - w / 2, y: TREE_Y, w, h };
   }
 
   render(S, convention, hl, opts = {}) {

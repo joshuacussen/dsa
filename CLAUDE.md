@@ -93,7 +93,7 @@ projected in lessons and on students' laptops/Chromebooks.
 
 - Large structures (trees, linked lists) are drawn in the reusable **SVG stage**, which scales to fit; zoom/pan only if needed later. Stack and queue keep their HTML views.
 - Recursion shows as a **stack of call frames** in the call stack card.
-- The array implementation draws the tree with its **array** underneath; the matrix one draws the **adjacency matrix** underneath. They are in a **separate area** (`.treedata`, its own `SvgStage`, under a rule) with fixed cells, so they never move or rescale when the tree changes (Joshua found the moving data confusing). The tree's area keeps a fixed shape and top-left corner (`fixedShape` in `tree-view.js`, room for five levels at full size); a deeper or wider tree is drawn smaller in it.
+- The array implementation draws the tree with its **array** underneath; the matrix one draws the **adjacency matrix** underneath. They are in a **separate area** (`.treedata`, its own `SvgStage`, under a rule) with fixed cells, so they never move or rescale when the tree changes (Joshua found the moving data confusing). The tree's area keeps a fixed shape and top (`fixedShape` in `tree-view.js`, room for five levels at full size); a deeper or wider tree is drawn smaller in it. All three trees are centred across their area (Joshua asked), so a tree slides sideways (animated) as it grows on one side.
 
 ## Next steps (Joshua's wishes)
 
