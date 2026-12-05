@@ -1160,7 +1160,7 @@ test('binary tree: the navigation offers it, and it starts empty with its five o
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');
   assert.equal(await page.locator('#h-ds').textContent(), 'Binary search tree');
-  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Pre-order', 'In-order', 'Post-order', 'Pre-order (iterative)', 'In-order (iterative)', 'Post-order (iterative)']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order', 'Pre-order (iterative)', 'In-order (iterative)', 'Post-order (iterative)']);
   assert.equal(await page.locator('#sizeWrap').isVisible(), false);
   assert.equal(await page.locator('#stage .tnode').count(), 0);
   assert.equal(await page.locator('#stage .tcell').count(), 0, 'node objects have no array under them');
@@ -1370,6 +1370,44 @@ test('binary tree: the implementation selector offers the array and the node obj
   assert.deepEqual(await page.locator('#impl option').allTextContents(), ['OOP (node objects)', 'Array']);
   await page.selectOption('#impl', 'bstarray');
   assert.equal(await page.locator('#stage .tnode').count(), 0);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+for (const [impl, label] of [['bst', 'node objects'], ['bstarray', 'array']]) {
+  test(`binary tree (${label}): delete a leaf, a node with one child and a node with two, and a missing value`, async () => {
+    const page = await open(`ds=tree&impl=${impl}&anim=off`);
+    await buildTree(page, ['50', '30', '70', '20', '40', '60', '80']);
+    await finishOp(page, 'delete', '20');
+    assert.equal(await msg(page), 'Deleted 20.');
+    await finishOp(page, 'delete', '30');                   // now has one child (40)
+    assert.equal(await msg(page), 'Deleted 30.');
+    await finishOp(page, 'delete', '50');                   // the root, with two children
+    assert.equal(await msg(page), 'Deleted 50.');
+    await finishOp(page, 'delete', '99');
+    assert.equal(await msg(page), '99 is not in the tree, so nothing was deleted.');
+    assert.deepEqual((await treeValues(page)).sort(), ['40', '60', '70', '80']);
+    await finishOp(page, 'inOrder');
+    assert.equal(await msg(page), 'In-order: 40, 60, 70, 80');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  });
+}
+
+test('binary tree: stepping through delete shows the two-children case and step back returns to the same place', async () => {
+  const page = await open('ds=tree&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30', '70', '60']);
+  await page.fill('#val', '50');
+  await op(page, 'delete');
+  const seen = [];
+  while (await page.locator('#next').isEnabled()) {
+    seen.push(await page.locator('#code .ln.active').getAttribute('data-id'));
+    await page.click('#next');
+  }
+  assert.ok(seen.includes('copy') && seen.includes('sgo'), 'the successor is found and copied');
+  assert.equal(await msg(page), 'Deleted 50.');
+  assert.deepEqual((await treeValues(page)).sort(), ['30', '60', '70']);
+  await page.click('#back');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });

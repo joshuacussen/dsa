@@ -14,10 +14,11 @@ import { TreeView } from '../tree-view.js';
 
 const MAX_DEPTH = 4;      // depths 0 to 4 are five levels
 
-const OP_ORDER = ['insert', 'search', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
+const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
 const OP_META = {
   insert:    { label: 'Insert',    name: { py: 'insert',     ocr: 'insert' },    kind: 'procedure', params: ['value'], locals: ['new_node', 'current', 'placed'], assigns: ['root'] },
   search:    { label: 'Search',    name: { py: 'search',     ocr: 'search' },    kind: 'function',  params: ['value'], locals: ['current'], assigns: [] },
+  delete:    { label: 'Delete',    name: { py: 'delete',     ocr: 'delete' },    kind: 'function',  params: ['value'], locals: ['parent', 'current', 'successor', 'child'], assigns: ['root'] },
   preOrder:  { label: 'Pre-order', name: { py: 'pre_order',  ocr: 'preOrder' },  kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
   inOrder:   { label: 'In-order',  name: { py: 'in_order',   ocr: 'inOrder' },   kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
   postOrder: { label: 'Post-order', name: { py: 'post_order', ocr: 'postOrder' }, kind: 'procedure', params: ['node'], rootArg: true, assigns: [] },
@@ -92,6 +93,47 @@ lines.preOrder = walkLines('pre_order', 'preOrder', ['print', 'left', 'right']);
 lines.inOrder = walkLines('in_order', 'inOrder', ['left', 'print', 'right']);
 lines.postOrder = walkLines('post_order', 'postOrder', ['left', 'right', 'print']);
 
+// delete: find the node (remembering its parent), swap in the in-order successor when it has two children,
+// then link the parent to the node's only child (or to nothing)
+lines.delete = [
+  { id: 'par',     ind: 1, py: 'parent = None',                          ocr: 'parent = null' },
+  { id: 'cur',     ind: 1, py: 'current = {root}',                       ocr: 'current = root' },
+  { id: 'find',    ind: 1, py: 'while current is not None and current.data != value:', ocr: 'while current != null and current.data != value' },
+  { id: 'step',    ind: 2, py: 'parent = current',                       ocr: 'parent = current' },
+  { id: 'lt',      ind: 2, py: 'if value < current.data:',               ocr: 'if value < current.data then' },
+  { id: 'gol',     ind: 3, py: 'current = current.left',                 ocr: 'current = current.left' },
+  { id: 'else',    ind: 2, py: 'else:',                                  ocr: 'else' },
+  { id: 'gor',     ind: 3, py: 'current = current.right',                ocr: 'current = current.right' },
+  { id: 'endlt',   ind: 2, py: null,                                     ocr: 'endif' },
+  { id: 'endfind', ind: 1, py: null,                                     ocr: 'endwhile' },
+  { id: 'miss',    ind: 1, py: 'if current is None:',                    ocr: 'if current == null then' },
+  { id: 'retf',    ind: 2, py: 'return False',                           ocr: 'return false' },
+  { id: 'endmiss', ind: 1, py: null,                                     ocr: 'endif' },
+  { id: 'two',     ind: 1, py: 'if current.left is not None and current.right is not None:', ocr: 'if current.left != null and current.right != null then' },
+  { id: 'spar',    ind: 2, py: 'parent = current',                       ocr: 'parent = current' },
+  { id: 'succ',    ind: 2, py: 'successor = current.right',              ocr: 'successor = current.right' },
+  { id: 'swhile',  ind: 2, py: 'while successor.left is not None:',      ocr: 'while successor.left != null' },
+  { id: 'spar2',   ind: 3, py: 'parent = successor',                     ocr: 'parent = successor' },
+  { id: 'sgo',     ind: 3, py: 'successor = successor.left',             ocr: 'successor = successor.left' },
+  { id: 'endsw',   ind: 2, py: null,                                     ocr: 'endwhile' },
+  { id: 'copy',    ind: 2, py: 'current.data = successor.data',          ocr: 'current.data = successor.data' },
+  { id: 'cur2',    ind: 2, py: 'current = successor',                    ocr: 'current = successor' },
+  { id: 'endtwo',  ind: 1, py: null,                                     ocr: 'endif' },
+  { id: 'chl',     ind: 1, py: 'if current.left is not None:',           ocr: 'if current.left != null then' },
+  { id: 'cl',      ind: 2, py: 'child = current.left',                   ocr: 'child = current.left' },
+  { id: 'elsech',  ind: 1, py: 'else:',                                  ocr: 'else' },
+  { id: 'cr',      ind: 2, py: 'child = current.right',                  ocr: 'child = current.right' },
+  { id: 'endch',   ind: 1, py: null,                                     ocr: 'endif' },
+  { id: 'isroot',  ind: 1, py: 'if parent is None:',                     ocr: 'if parent == null then' },
+  { id: 'setroot', ind: 2, py: '{root} = child',                         ocr: 'root = child' },
+  { id: 'isleft',  ind: 1, py: 'elif parent.left is current:',           ocr: 'elseif parent.left == current then' },
+  { id: 'setl',    ind: 2, py: 'parent.left = child',                    ocr: 'parent.left = child' },
+  { id: 'elseset', ind: 1, py: 'else:',                                  ocr: 'else' },
+  { id: 'setr',    ind: 2, py: 'parent.right = child',                   ocr: 'parent.right = child' },
+  { id: 'endset',  ind: 1, py: null,                                     ocr: 'endif' },
+  { id: 'rett',    ind: 1, py: 'return True',                            ocr: 'return true' }
+];
+
 // iterative traversals: a Stack object holds the nodes still to be dealt with
 const stk = [
   { id: 'stack', ind: 1, py: 'stack = Stack()', ocr: 'stack = new Stack()' }
@@ -157,7 +199,14 @@ const depthOf = (S, id) => {
   return d;
 };
 /** Tidy the picture at the start of an operation. */
-const start = (S) => { S.fresh = null; S.visited = []; S.output = []; };
+const start = (S) => {
+  S.fresh = null; S.visited = []; S.output = [];
+  // nodes that a delete unlinked are tidied away
+  const live = new Set();
+  const mark = (id) => { if (id !== null && id !== undefined && !live.has(id)) { live.add(id); mark(S.nodes[id].left); mark(S.nodes[id].right); } };
+  mark(S.root);
+  for (const id of Object.keys(S.nodes)) if (!live.has(Number(id))) delete S.nodes[id];
+};
 
 /** The Node constructor. The empty node exists as soon as it is called; __init__ then fills it in. */
 function* nodeInit(S, L, v) {
@@ -246,6 +295,73 @@ function* search(S, L, v) {
   }
   yield { line: 'retf', msg: `We ran off the bottom of the tree without finding ${v}. Return false.` };
   return { msg: `${v} is not in the tree.`, ret: false };
+}
+
+function* del(S, L, v) {
+  start(S);
+  yield { line: 'def', msg: `Call delete(${v}). We want to remove ${v} from the tree.` };
+  let parent = null;
+  yield { line: 'par', msg: 'parent will follow one step behind current. It starts empty.' };
+  L.parent = ref(S, parent);
+  let cur = S.root;
+  yield { line: 'cur', msg: 'Start at the root.', hl: cur };
+  L.current = ref(S, cur);
+  for (;;) {
+    const found = cur !== null && same(v, S.nodes[cur].data);
+    yield { line: 'find', msg: cur === null ? 'current is empty, so we have run off the bottom of the tree. Stop looking.' : found ? `current holds ${S.nodes[cur].data}, which is ${v}. Stop looking.` : `current holds ${S.nodes[cur].data}, not ${v}. Keep looking.`, hl: cur };
+    if (cur === null || found) break;
+    const n = S.nodes[cur];
+    yield { line: 'step', msg: `parent moves to where current is: the node holding ${n.data}.`, hl: cur };
+    parent = cur; L.parent = ref(S, parent);
+    const left = less(v, n.data);
+    yield { line: 'lt', msg: `Is ${v} less than ${n.data}? ${left ? 'Yes, so look on the left.' : 'No, so look on the right.'}`, hl: cur };
+    yield { line: left ? 'gol' : 'gor', msg: `Move down to the ${left ? 'left' : 'right'}.`, hl: cur };
+    cur = n[left ? 'left' : 'right']; L.current = ref(S, cur);
+  }
+  yield { line: 'miss', msg: cur === null ? `${v} was not found.` : `${v} was found.`, hl: cur };
+  if (cur === null) {
+    yield { line: 'retf', msg: `${v} is not in the tree, so there is nothing to delete. Return false.` };
+    return { msg: `${v} is not in the tree, so nothing was deleted.`, ret: false };
+  }
+  const two = S.nodes[cur].left !== null && S.nodes[cur].right !== null;
+  yield { line: 'two', msg: two ? `${v} has two children, so it cannot simply be removed. We swap in the next value up, the smallest in its right subtree.` : `${v} has at most one child, so it can be removed by linking its parent past it.`, hl: cur };
+  if (two) {
+    yield { line: 'spar', msg: 'parent becomes the node being deleted. It is the successor\'s parent until we move down.', hl: cur };
+    parent = cur; L.parent = ref(S, parent);
+    let succ = S.nodes[cur].right;
+    yield { line: 'succ', msg: `Start the successor at the right child, ${S.nodes[succ].data}.`, hl: succ };
+    L.successor = ref(S, succ);
+    for (;;) {
+      const more = S.nodes[succ].left !== null;
+      yield { line: 'swhile', msg: more ? `${S.nodes[succ].data} has a left child, so there is a smaller value further down.` : `${S.nodes[succ].data} has no left child, so it is the smallest. Stop.`, hl: succ };
+      if (!more) break;
+      yield { line: 'spar2', msg: `parent follows the successor: it is now the node holding ${S.nodes[succ].data}.`, hl: succ };
+      parent = succ; L.parent = ref(S, parent);
+      yield { line: 'sgo', msg: `Move the successor down to its left child, ${S.nodes[S.nodes[succ].left].data}.`, hl: succ };
+      succ = S.nodes[succ].left; L.successor = ref(S, succ);
+    }
+    yield { line: 'copy', msg: `Copy the successor's value, ${S.nodes[succ].data}, over ${v}. The node that held ${v} now holds ${S.nodes[succ].data}.`, hl: cur };
+    S.nodes[cur].data = S.nodes[succ].data;
+    yield { line: 'cur2', msg: `current becomes the successor, which is the node that must now be removed (it holds ${S.nodes[succ].data} twice).`, hl: succ };
+    cur = succ; L.current = ref(S, cur);
+  }
+  const left = S.nodes[cur].left !== null;
+  yield { line: 'chl', msg: left ? `current has a left child, ${S.nodes[S.nodes[cur].left].data}.` : 'current has no left child.', hl: cur };
+  const child = left ? S.nodes[cur].left : S.nodes[cur].right;
+  yield { line: left ? 'cl' : 'cr', msg: child === null ? `current has no children at all, so child is empty.` : `child is the node holding ${S.nodes[child].data}, the only child current has.`, hl: cur };
+  L.child = ref(S, child);
+  yield { line: 'isroot', msg: parent === null ? 'parent is empty, so current is the root.' : `parent is the node holding ${S.nodes[parent].data}.`, hl: cur };
+  if (parent === null) {
+    yield { line: 'setroot', msg: 'Make child the new root.', hl: cur };
+    S.root = child;
+  } else {
+    const isLeft = S.nodes[parent].left === cur;
+    yield { line: 'isleft', msg: isLeft ? 'current is the left child of parent.' : 'current is not the left child of parent, so it is the right child.', hl: parent };
+    yield { line: isLeft ? 'setl' : 'setr', msg: `Link parent's ${isLeft ? 'left' : 'right'} to child, which takes current out of the tree.`, hl: parent };
+    S.nodes[parent][isLeft ? 'left' : 'right'] = child;
+  }
+  yield { line: 'rett', msg: `The node is no longer linked in. Return true.` };
+  return { msg: `Deleted ${v}.`, ret: true };
 }
 
 /** One call of a traversal, for the node with this id (null means an empty place). */
@@ -440,6 +556,7 @@ const convention = {
   ops: {
     insert:    { ...OP_META.insert,    lines: lines.insert,    gen: insert },
     search:    { ...OP_META.search,    lines: lines.search,    gen: search },
+    delete:    { ...OP_META.delete,    lines: lines.delete,    gen: del },
     preOrder:  { ...OP_META.preOrder,  lines: lines.preOrder,  gen: traversal('preOrder') },
     inOrder:   { ...OP_META.inOrder,   lines: lines.inOrder,   gen: traversal('inOrder') },
     postOrder: { ...OP_META.postOrder, lines: lines.postOrder, gen: traversal('postOrder') },

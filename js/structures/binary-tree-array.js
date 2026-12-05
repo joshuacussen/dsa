@@ -13,12 +13,13 @@ import { less, same } from './binary-tree.js';
 
 const SIZE = 31;
 
-const OP_ORDER = ['insert', 'search', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
+const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
 const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['index'], rootArg: true, assigns: [] });
 const iter = (label, py, ocr, locals) => ({ label, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
 const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['index'], assigns: [] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['index'], assigns: [] },
+  delete:    { label: 'Delete', name: { py: 'delete', ocr: 'delete' }, kind: 'function', params: ['value'], locals: ['index', 'replacement'], assigns: [] },
   preOrder:  trav('Pre-order', 'pre_order', 'preOrder'),
   inOrder:   trav('In-order', 'in_order', 'inOrder'),
   postOrder: trav('Post-order', 'post_order', 'postOrder'),
@@ -58,6 +59,41 @@ const lines = {
     { id: 'retf',   ind: 1, py: 'return False',                             ocr: 'return false' }
   ]
 };
+// delete: find the value's index, then keep copying the next value up from below (the smallest on the right,
+// or the largest on the left) until the slot at the bottom of the chain is a leaf, and empty that one
+const KIDS = '2 * index + 1 < {max_size} and ({items}[2 * index + 1] is not None or {items}[2 * index + 2] is not None)';
+const KIDS_OCR = '2 * index + 1 < maxSize and (items[2 * index + 1] != null or items[2 * index + 2] != null)';
+lines.delete = [
+  { id: 'idx',    ind: 1, py: 'index = 0',                                ocr: 'index = 0' },
+  { id: 'find',   ind: 1, py: 'while index < {max_size} and {items}[index] is not None and {items}[index] != value:', ocr: 'while index < maxSize and items[index] != null and items[index] != value' },
+  { id: 'lt',     ind: 2, py: 'if value < {items}[index]:',               ocr: 'if value < items[index] then' },
+  { id: 'gol',    ind: 3, py: 'index = 2 * index + 1',                    ocr: 'index = 2 * index + 1' },
+  { id: 'else',   ind: 2, py: 'else:',                                    ocr: 'else' },
+  { id: 'gor',    ind: 3, py: 'index = 2 * index + 2',                    ocr: 'index = 2 * index + 2' },
+  { id: 'endlt',  ind: 2, py: null,                                       ocr: 'endif' },
+  { id: 'endfind', ind: 1, py: null,                                      ocr: 'endwhile' },
+  { id: 'miss',   ind: 1, py: 'if index >= {max_size} or {items}[index] is None:', ocr: 'if index >= maxSize or items[index] == null then' },
+  { id: 'retf',   ind: 2, py: 'return False',                             ocr: 'return false' },
+  { id: 'endmiss', ind: 1, py: null,                                      ocr: 'endif' },
+  { id: 'kids',   ind: 1, py: `while ${KIDS}:`,                           ocr: `while ${KIDS_OCR}` },
+  { id: 'right',  ind: 2, py: 'if {items}[2 * index + 2] is not None:',   ocr: 'if items[2 * index + 2] != null then' },
+  { id: 'rs',     ind: 3, py: 'replacement = 2 * index + 2',              ocr: 'replacement = 2 * index + 2' },
+  { id: 'rwhile', ind: 3, py: 'while 2 * replacement + 1 < {max_size} and {items}[2 * replacement + 1] is not None:', ocr: 'while 2 * replacement + 1 < maxSize and items[2 * replacement + 1] != null' },
+  { id: 'rgo',    ind: 4, py: 'replacement = 2 * replacement + 1',        ocr: 'replacement = 2 * replacement + 1' },
+  { id: 'endrw',  ind: 3, py: null,                                       ocr: 'endwhile' },
+  { id: 'elsek',  ind: 2, py: 'else:',                                    ocr: 'else' },
+  { id: 'ls',     ind: 3, py: 'replacement = 2 * index + 1',              ocr: 'replacement = 2 * index + 1' },
+  { id: 'lwhile', ind: 3, py: 'while 2 * replacement + 2 < {max_size} and {items}[2 * replacement + 2] is not None:', ocr: 'while 2 * replacement + 2 < maxSize and items[2 * replacement + 2] != null' },
+  { id: 'lgo',    ind: 4, py: 'replacement = 2 * replacement + 2',        ocr: 'replacement = 2 * replacement + 2' },
+  { id: 'endlw',  ind: 3, py: null,                                       ocr: 'endwhile' },
+  { id: 'endk',   ind: 2, py: null,                                       ocr: 'endif' },
+  { id: 'copy',   ind: 2, py: '{items}[index] = {items}[replacement]',    ocr: 'items[index] = items[replacement]' },
+  { id: 'move',   ind: 2, py: 'index = replacement',                      ocr: 'index = replacement' },
+  { id: 'endkids', ind: 1, py: null,                                      ocr: 'endwhile' },
+  { id: 'clear',  ind: 1, py: '{items}[index] = None',                    ocr: 'items[index] = null' },
+  { id: 'rett',   ind: 1, py: 'return True',                              ocr: 'return true' }
+];
+
 const walkLines = (fn, ocrFn, order) => {
   const step = {
     print: { id: 'print', ind: 2, py: 'print({items}[index])', ocr: 'print(items[index])' },
@@ -188,6 +224,67 @@ function* search(S, L, v) {
   }
   yield { line: 'retf', msg: `We ran off the bottom of the tree without finding ${v}. Return false.` };
   return { msg: `${v} is not in the tree.`, ret: false };
+}
+
+function* del(S, L, v) {
+  start(S);
+  yield { line: 'def', msg: `Call delete(${v}). We want to remove ${v} from the tree.` };
+  yield { line: 'idx', msg: 'Start at index 0, the root.', hl: 0 };
+  let i = 0;
+  L.index = i;
+  for (;;) {
+    const found = has(S, i) && same(v, S.items[i]);
+    yield { line: 'find', msg: i >= S.size ? `Index ${i} is past the end of the array. Stop looking.` : S.items[i] === null ? `Index ${i} is empty, so ${v} is not here. Stop looking.` : found ? `Index ${i} holds ${S.items[i]}, which is ${v}. Stop looking.` : `Index ${i} holds ${S.items[i]}, not ${v}. Keep looking.`, hl: at(S, i) };
+    if (!has(S, i) || found) break;
+    const left = less(v, S.items[i]);
+    yield { line: 'lt', msg: `Is ${v} less than ${S.items[i]}? ${left ? 'Yes, so look on the left.' : 'No, so look on the right.'}`, hl: i };
+    yield { line: left ? 'gol' : 'gor', msg: `Move to index ${side(i, left)}.`, hl: i };
+    i = side(i, left); L.index = i;
+  }
+  yield { line: 'miss', msg: has(S, i) ? `${v} was found at index ${i}.` : `${v} was not found.`, hl: at(S, i) };
+  if (!has(S, i)) {
+    yield { line: 'retf', msg: `${v} is not in the tree, so there is nothing to delete. Return false.` };
+    return { msg: `${v} is not in the tree, so nothing was deleted.`, ret: false };
+  }
+  const kids = (x) => 2 * x + 1 < S.size && (S.items[2 * x + 1] !== null || S.items[2 * x + 2] !== null);
+  for (;;) {
+    yield { line: 'kids', msg: kids(i) ? `Index ${i} has a child, so it cannot simply be emptied: a value from below has to move up into it.` : `Index ${i} has no children, so it can be emptied.`, hl: i };
+    if (!kids(i)) break;
+    const useRight = S.items[2 * i + 2] !== null;
+    yield { line: 'right', msg: useRight ? `The right child, at index ${2 * i + 2}, is not empty, so use the smallest value in the right subtree.` : `The right child is empty, so use the largest value in the left subtree.`, hl: i };
+    let r;
+    if (useRight) {
+      r = 2 * i + 2;
+      yield { line: 'rs', msg: `Start the replacement at the right child, index ${r}.`, hl: r };
+      L.replacement = r;
+      for (;;) {
+        const more = 2 * r + 1 < S.size && S.items[2 * r + 1] !== null;
+        yield { line: 'rwhile', msg: more ? `Index ${r} has a left child, so there is a smaller value further down.` : `Index ${r} has no left child, so ${S.items[r]} is the smallest. Stop.`, hl: r };
+        if (!more) break;
+        yield { line: 'rgo', msg: `Move to the left child, index ${2 * r + 1}.`, hl: r };
+        r = 2 * r + 1; L.replacement = r;
+      }
+    } else {
+      r = 2 * i + 1;
+      yield { line: 'ls', msg: `Start the replacement at the left child, index ${r}.`, hl: r };
+      L.replacement = r;
+      for (;;) {
+        const more = 2 * r + 2 < S.size && S.items[2 * r + 2] !== null;
+        yield { line: 'lwhile', msg: more ? `Index ${r} has a right child, so there is a larger value further down.` : `Index ${r} has no right child, so ${S.items[r]} is the largest. Stop.`, hl: r };
+        if (!more) break;
+        yield { line: 'lgo', msg: `Move to the right child, index ${2 * r + 2}.`, hl: r };
+        r = 2 * r + 2; L.replacement = r;
+      }
+    }
+    yield { line: 'copy', msg: `Copy ${S.items[r]} from index ${r} up into index ${i}.`, hl: i };
+    S.items[i] = S.items[r];
+    yield { line: 'move', msg: `Carry on from index ${r}: that copy is the one that now has to be removed.`, hl: r };
+    i = r; L.index = i;
+  }
+  yield { line: 'clear', msg: `Empty index ${i}.`, hl: i };
+  S.items[i] = null;
+  yield { line: 'rett', msg: 'Return true.' };
+  return { msg: `Deleted ${v}.`, ret: true };
 }
 
 const ORDERS = { preOrder: ['print', 'left', 'right'], inOrder: ['left', 'print', 'right'], postOrder: ['left', 'right', 'print'] };
@@ -366,7 +463,7 @@ const convention = {
   id: 'default',
   init() { return { size: SIZE, items: Array(SIZE).fill(null), output: [], visited: [] }; },
   setup,
-  ops: Object.fromEntries(OP_ORDER.map((k) => [k, { ...OP_META[k], lines: lines[k], gen: { insert, search, preOrder: traversal('preOrder'), inOrder: traversal('inOrder'), postOrder: traversal('postOrder'), preOrderIter, inOrderIter, postOrderIter }[k] }]))
+  ops: Object.fromEntries(OP_ORDER.map((k) => [k, { ...OP_META[k], lines: lines[k], gen: { insert, search, delete: del, preOrder: traversal('preOrder'), inOrder: traversal('inOrder'), postOrder: traversal('postOrder'), preOrderIter, inOrderIter, postOrderIter }[k] }]))
 };
 
 export const binaryTreeArray = {

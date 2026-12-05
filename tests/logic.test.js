@@ -747,3 +747,49 @@ test('array binary tree: highlighted lines exist in every language and style', (
   assert.match(text('insert', 'py', 'oop'), /while self\.items\[index\] is not None:/);
   assert.match(text('inOrder', 'ocr', 'proc'), /inOrder\(2 \* index \+ 1\)/);
 });
+
+/* ---------- delete (both tree implementations) ---------- */
+test('binary tree delete keeps the tree a valid search tree, in both implementations', () => {
+  for (const [name, c, top] of [['objects', tconv, (S, k) => runTop(S, k)], ['array', aconv, aTop]]) {
+    const next = rng(31337);
+    for (let round = 0; round < 8; round++) {
+      const S = c.init(6);
+      let model = [];
+      for (let step = 0; step < 120; step++) {
+        const v = String(Math.floor(next() * 25) + 1);
+        const r = next();
+        if (r < 0.5) {
+          const { result } = run(c.ops.insert, S, v);
+          if (!result.error) model.push(Number(v));
+        } else {
+          const { result } = run(c.ops.delete, S, v);
+          const at = model.indexOf(Number(v));
+          assert.equal(result.ret, at >= 0, `${name}: delete ${v} returns whether it was there`);
+          if (at >= 0) model.splice(at, 1);
+          top(S, 'inOrder');
+          assert.deepEqual(S.output.map(Number), [...model].sort((a, b) => a - b), `${name}: in-order after delete ${v}`);
+          for (const m of new Set(model)) assert.ok(run(c.ops.search, S, String(m)).result.ret, `${name}: ${m} can still be found`);
+        }
+      }
+    }
+  }
+});
+
+test('binary tree delete: the three cases do what the listing says', () => {
+  const S = tconv.init(6);
+  for (const v of ['50', '30', '70', '20', '40', '60', '80']) run(tconv.ops.insert, S, v);
+  run(tconv.ops.delete, S, '20');                                   // a leaf
+  assert.equal(S.nodes[S.nodes[S.root].left].left, null);
+  run(tconv.ops.delete, S, '30');                                   // one child: 40 takes its place
+  assert.equal(S.nodes[S.nodes[S.root].left].data, '40');
+  const { steps } = run(tconv.ops.delete, S, '50');                 // the root, two children: successor is 60
+  assert.ok(steps.some((s) => s.line === 'copy'));
+  assert.equal(S.nodes[S.root].data, '60');
+  assert.match(run(tconv.ops.delete, S, '99').result.msg, /not in the tree/);
+
+  const A = aconv.init();
+  for (const v of ['50', '30', '70', '20', '40', '60', '80']) run(aconv.ops.insert, A, v);
+  run(aconv.ops.delete, A, '50');
+  assert.equal(A.items[0], '60');
+  assert.equal(A.items[5], null, 'the old slot of 60 is emptied');
+});
