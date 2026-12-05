@@ -1,7 +1,9 @@
-/* Draws a linked list (a linked stack or queue) in an SVG stage: a head pointer, then the nodes it
+/* Draws a linked list (a linked stack, queue or list) in an SVG stage: a head pointer, then the nodes it
    leads to, each with a data cell and a next cell, and, for a queue (opts.tail), a tail pointer
    above the last node. Nodes that are not reachable from head (a node being built during
-   a push, or one just popped) sit on a second row, faded once they have been unlinked.
+   a push, or one just popped) sit on a second row, faded once they have been unlinked; S.place, when the
+   state has it, says where along the list such a node sits (2.5 is under the gap after the third node).
+   opts.output adds an output area for what an operation printed (S.output).
 
    It knows the shape of the state (S.head, S.tail, S.nodes, S.fresh) but nothing about how operations
    work. Same interface as the other views: build(size) and render(S, convention, hl), where
@@ -12,13 +14,17 @@ import { SvgStage } from './svg-stage.js';
 const NODE_W = 100, DATA_W = 64, H = 44, GAP = 52, ROW = 96, HEAD_W = 44, TAIL_Y = -(H + 46);
 
 export class LinkedView {
-  constructor(stage, { tail = false } = {}) {
+  constructor(stage, { tail = false, output = false } = {}) {
     this.tail = tail;
-    stage.innerHTML = '<div class="floor"></div>';
+    stage.innerHTML = '<div class="hscroll"></div><div class="floor"></div>' +
+      (output ? '<div class="output empty" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>' : '');
     this.note = stage.querySelector('.floor');
-    this.stage = new SvgStage(stage);
+    this.box = stage.querySelector('.output');
+    this.out = stage.querySelector('.outvals');
+    // never drawn below 80% of full size: a long list scrolls sideways instead (head stays at the left)
+    this.scroller = stage.querySelector('.hscroll');
+    this.stage = new SvgStage(this.scroller, { minScale: 0.8 });
     this.prev = null;           // where things were drawn last time, to animate from
-    stage.insertBefore(this.stage.svg, this.note);
   }
 
   build() { this.stage.clear(); this.prev = null; }
@@ -38,7 +44,10 @@ export class LinkedView {
     chain.forEach((id, i) => pos.set(id, { x: x0 + i * (NODE_W + GAP), y: 0 }));
     // A node not in the list sits on a second row. In a queue a new node waits just past the back,
     // where it will join; anything else (a node that has left) sits under the front.
-    loose.forEach((id, i) => pos.set(id, { x: x0 + (this.tail && S.fresh === id ? chain.length : i) * (NODE_W + GAP), y: ROW }));
+    loose.forEach((id, i) => {
+      const at = S.place && S.place[id] !== undefined ? S.place[id] : this.tail && S.fresh === id ? chain.length : i;
+      pos.set(id, { x: x0 + at * (NODE_W + GAP), y: ROW });
+    });
 
     const nodes = new Map();      // id -> { el, x, y }       what to move, and where it ends up
     const arrows = new Map();     // key -> { el, x1, y1, x2, y2 }
@@ -101,9 +110,29 @@ export class LinkedView {
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, arrows);
     this.note.textContent = S.head === null ? (this.tail ? 'head and tail are empty (no nodes)' : 'head is empty (no nodes)') : '';
+    if (this.box) {
+      const out = S.output || [];
+      this.box.classList.toggle('empty', out.length === 0);
+      this.out.replaceChildren(...out.map((v, i) => {
+        const e = document.createElement('span');
+        e.className = 'outval' + (i === out.length - 1 ? ' latest' : '');
+        e.textContent = v;
+        return e;
+      }));
+    }
 
-    if (!opts.animate || !prev || !from) { g.setView(box); return; }
+    if (!opts.animate || !prev || !from) g.setView(box);
+    else g.morph({ nodes, arrows, prev, from, box, ms: opts.animate });
 
-    g.morph({ nodes, arrows, prev, from, box, ms: opts.animate });
+    // In a list too long to show whole, keep the node being worked on in view (or one waiting below, or just removed).
+    const focus = nodes.get(hl) ?? nodes.get(Number(Object.keys(S.place || {})[0])) ?? (S.fresh !== null ? nodes.get(S.fresh) : undefined);
+    const sc = this.scroller;
+    if (focus && sc.scrollWidth > sc.clientWidth) {
+      const k = sc.scrollWidth / box.w;
+      const left = (focus.x - box.x) * k, right = (focus.x + NODE_W - box.x) * k, pad = 40;
+      if (left < sc.scrollLeft + pad || right > sc.scrollLeft + sc.clientWidth - pad) {
+        sc.scrollTo({ left: Math.max(0, (left + right) / 2 - sc.clientWidth / 2), behavior: opts.animate ? 'smooth' : 'auto' });
+      }
+    }
   }
 }

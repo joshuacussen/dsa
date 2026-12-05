@@ -1029,3 +1029,86 @@ test('trees: the setup listing always has the Queue class, for breadth-first', (
     }
   }
 });
+
+/* ---------- linked list ---------- */
+const llist = structures.list.implementations.linked;
+const lconvL = llist.conventions.default;
+const lchain = (S) => { const out = []; for (let id = S.head; id !== null; id = S.nodes[id].next) out.push(S.nodes[id].data); return out; };
+
+test('linked list matches a reference model: kept in order, delete removes one, search and traverse read it', () => {
+  const next = rng(23);
+  const S = lconvL.init(6);
+  let ref = [];
+  for (let i = 0; i < 300; i++) {
+    const r = next();
+    const v = String(Math.floor(next() * 30) + 1);
+    if (r < 0.45) {
+      run(lconvL.ops.insert, S, v);
+      ref.push(Number(v)); ref.sort((a, b) => a - b);
+    } else if (r < 0.7) {
+      const { result } = run(lconvL.ops.delete, S, v);
+      const k = ref.indexOf(Number(v));
+      assert.equal(result.ret, k >= 0);
+      if (k >= 0) ref.splice(k, 1);
+    } else if (r < 0.9) {
+      assert.equal(run(lconvL.ops.search, S, v).result.ret, ref.includes(Number(v)));
+    } else {
+      const { result } = run(lconvL.ops.traverse, S);
+      assert.equal(result.msg, ref.length ? `Output: ${ref.join(', ')}` : 'The list is empty, so there is nothing to output.');
+    }
+    assert.deepEqual(lchain(S).map(Number), ref);
+  }
+});
+
+test('linked list: insert calls the Node constructor as a frame; deleting the first item moves head', () => {
+  const S = lconvL.init(6);
+  const { steps } = run(lconvL.ops.insert, S, '5');
+  assert.ok(steps.some((s) => s.frame === 'nodeInit'));
+  assert.ok(steps.some((s) => s.line === 'sethead'), 'into an empty list it becomes the head');
+  assert.ok(run(lconvL.ops.insert, S, '9').steps.some((s) => s.line === 'linkc'), 'a bigger value is linked after current');
+  assert.ok(run(lconvL.ops.insert, S, '1').steps.some((s) => s.line === 'sethead'), 'a smaller value goes in front');
+  assert.ok(run(lconvL.ops.delete, S, '1').steps.some((s) => s.line === 'movh'));
+  assert.ok(run(lconvL.ops.delete, S, '9').steps.some((s) => s.line === 'skip'));
+  assert.deepEqual(lchain(S), ['5']);
+  assert.equal(run(lconvL.ops.delete, lconvL.init(6), '3').result.ret, false, 'deleting from an empty list returns False');
+});
+
+test('linked list: highlighted lines exist in every language and style; listings read as the code', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(lconvL.ops)) {
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [0, 1, 4]) {
+          for (const v of ['0', '2', '25', '99']) {
+            const S = lconvL.init(6);
+            for (let i = 0; i < fill; i++) run(lconvL.ops.insert, S, String(i * 10));
+            for (const s of run(def, S, v).steps) {
+              const known = s.frame ? new Set(listing(lconvL.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+              assert.ok(known.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+            }
+          }
+        }
+      }
+    }
+  }
+  const text = (op, lang, style) => listing(lconvL.ops[op], lang, style).map((l) => l.text).join('\n');
+  assert.match(text('insert', 'py', 'oop'), /new_node\.next = current\.next\n\s*current\.next = new_node/);
+  assert.match(text('delete', 'ocr', 'oop'), /current\.next = current\.next\.next/);
+  assert.match(text('insert', 'py', 'proc'), /global head/);
+});
+
+test('linked list is deterministic, and its outcome messages do not mention the implementation', () => {
+  const next = rng(5);
+  const S = lconvL.init(6);
+  const leaks = /\.next|\.data|head|current|\bself\b|node/i;
+  for (let i = 0; i < 200; i++) {
+    const op = ['insert', 'insert', 'delete', 'search', 'traverse'][Math.floor(next() * 5)];
+    const arg = op === 'traverse' ? undefined : String(Math.floor(next() * 20));
+    const copy = structuredClone(S);
+    const first = run(lconvL.ops[op], S, arg);
+    const again = run(lconvL.ops[op], copy, arg);
+    assert.deepEqual(again.steps, first.steps);
+    assert.deepEqual(copy, S);
+    assert.ok(!leaks.test(first.result.msg), first.result.msg);
+  }
+});

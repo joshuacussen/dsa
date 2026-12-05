@@ -17,7 +17,7 @@ own students and possibly a wider audience. Hosted on GitHub Pages, intended URL
 
 ## Current state
 
-Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. A **binary search tree** (nav "Binary tree", `?ds=tree`) is built in three implementations (node objects, array, adjacency matrix); the general "Tree" nav entry (`#navSoon`) stays disabled and hides with the rest of the nav when `?ds=` is set.
+A **linked list** (nav "Linked list", `?ds=list`, node objects kept in order; see Linked stack, queue and list notes). Array-based **stack**, **linked stack** and **linked queue** (object nodes with `data`/`next`, a `head` and, for the queue, a `tail`, drawn in the SVG stage; the implementation is called "Linked list"), **circular queue** and **linear queue**. A **binary search tree** (nav "Binary tree", `?ds=tree`) is built in three implementations (node objects, array, adjacency matrix); the general "Tree" nav entry (`#navSoon`) stays disabled and hides with the rest of the nav when `?ds=` is set.
 
 Three levels: a *structure* (stack, queue) has *implementations* (queue: linear, circular), and an
 implementation has *conventions*. The nav picks the structure, an Implementation selector picks the
@@ -99,8 +99,8 @@ projected in lessons and on students' laptops/Chromebooks (1366×768 is the size
 
 ## Next steps (Joshua's wishes)
 
-1. Still to build for queues: linear **shuffle-down** (front fixed at 0, dequeue loops to move items left)
-   and an array-based linked list with a free list (A Level). Possible extra circular variants (spare slot,
+1. Still to build for queues: linear **shuffle-down** (front fixed at 0, dequeue loops to move items left).
+   Still to build for the linked list: the array-based version with a free list (A Level). Then hash table and graph (H446). Possible extra circular variants (spare slot,
    or front + length with no rear) only if wanted; he teaches the length attribute (see below).
    Linked lists are A Level only.
 2. The December 2026 design review's items are all done (per-frame locals, exceptions, the Recursive/Iterative
@@ -111,7 +111,11 @@ projected in lessons and on students' laptops/Chromebooks (1366×768 is the size
 5. Views share an informal interface (`build(size)`, `render(S, convention, hl, opts)`).
 6. Queue is drawn as a row, not a ring; a ring view would suit the circular idea.
 
-## Linked stack and queue notes
+## Linked stack, queue and list notes
+
+**Linked list** (`structures/linked-list.js`, structure `list`, implementation `linked`, label "Node objects"; A Level): insert keeps the list in order (`if head is None or value < head.data:` link in front, else walk `current` while `current.next.data < value`, then `new_node.next = current.next; current.next = new_node`); delete (a function, True/False) moves head or links `current.next` past the node; search walks `current` (True/False); traverse prints into the Output area (`LinkedView` with `{ output: true }`, `S.output`). `S.place` is a drawing aid: where a node off the list sits on the second row, as a position along it (a new node follows `current` under the gap it will fill; a deleted one stays under its old place, still pointing on). All linked views have a minimum scale of 0.8 and scroll sideways (`.hscroll`), keeping the highlighted node in view. Still to build: the array version with a free list.
+
+`main.js` `launch()` puts the argument into the first parameter (`L[params[0]]`) before the operation starts, so `value` shows in the watch window from the first step (traversals with `rootArg` set their own).
 
 Shared pieces (node state, `prune`, `ref`, the Node constructor op and the Node class setup lines) are in `structures/linked-shared.js`. The linked queue (`linked-queue.js`) enqueues by building a node, then `if is_empty(): head = new_node else: tail.next = new_node`, then `tail = new_node`; dequeue moves head on and, if head is now empty, sets `tail = None` (a step that only runs for the last item). A new node waits on the second row just past the back, then joins the row when linked. `?impl=linked` alone picks the stack; use `?ds=queue&impl=linked` for the queue.
 

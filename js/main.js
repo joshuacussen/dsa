@@ -289,6 +289,9 @@ function launch(entry) {
   S = structuredClone(entry.S0);
   L = {}; hasResult = false; resultVal = null; raisedVal = null;
   curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; curFrames = []; intro = false;
+  // the parameter holds its argument from the start (a traversal's root argument is set by the operation itself)
+  const m = struct.opMeta[entry.key];
+  if (m.params && m.params.length && !m.rootArg && entry.arg !== undefined) L[m.params[0]] = entry.arg;
   lastSnap = snapshot(); changed = new Map();
   runner.start(conv().ops[entry.key].gen(S, L, entry.arg));
 }

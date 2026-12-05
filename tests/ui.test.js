@@ -1206,6 +1206,50 @@ const treeValues = (page) => page.locator('#stage .tnode .val').allTextContents(
 const arrayCell = (page, i) => page.locator('#stage .tcell').nth(i).locator('.val');
 async function buildTree(page, values) { for (const v of values) await finishOp(page, 'insert', v); }
 
+test('linked list: in the navigation; insert keeps it in order, delete and search find values, traverse outputs them', async () => {
+  const page = await open('');
+  await page.click('#nav [data-ds="list"]');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linked list');
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Delete', 'Search', 'Traverse']);
+  assert.equal(await page.locator('#sizeWrap').isVisible(), false, 'no maximum size');
+  for (const v of ['20', '50', '10', '40', '30']) await finishOp(page, 'insert', v);
+  assert.equal(await msg(page), 'Inserted 30.');
+  assert.deepEqual(await nodeTexts(page), ['10', '20', '30', '40', '50']);
+  await finishOp(page, 'delete', '40');
+  assert.equal(await msg(page), 'Deleted 40.');
+  assert.deepEqual(await nodeTexts(page), ['10', '20', '30', '50']);
+  await finishOp(page, 'delete', '99');
+  assert.equal(await msg(page), '99 is not in the list, so nothing was deleted.');
+  await finishOp(page, 'search', '30');
+  assert.equal(await msg(page), '30 is in the list.');
+  await finishOp(page, 'traverse');
+  assert.equal(await msg(page), 'Output: 10, 20, 30, 50');
+  assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['10', '20', '30', '50']);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('linked list: stepping an insert shows the new node waiting below, then linked in, with value and current watched', async () => {
+  const page = await open('ds=list&code=on&anim=off&lang=py&style=oop');
+  for (const v of ['10', '20', '40']) await finishOp(page, 'insert', v);
+  await page.fill('#val', '30');
+  await op(page, 'insert');
+  let sawWaiting = false, sawCurrent = false;
+  while (await page.locator('#next').isEnabled()) {
+    if (await page.locator('#stage .node.fresh').count()) sawWaiting = true;
+    const w = await page.locator('#watch').innerText();
+    if (/current\s*Node\(20\)/.test(w)) sawCurrent = true;
+    assert.ok(!/value\s*not assigned/.test(w), 'the value parameter is always shown');
+    await page.click('#next');
+  }
+  assert.ok(sawWaiting && sawCurrent);
+  assert.deepEqual(await nodeTexts(page), ['10', '20', '30', '40']);
+  await page.click('#back');
+  assert.equal(await page.locator('#stage .node.fresh').count(), 1, 'stepping back shows it waiting again');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
 test('binary tree: the navigation offers it, and it starts empty with its operations', async () => {
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');
