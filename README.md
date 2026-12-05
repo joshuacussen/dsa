@@ -9,7 +9,7 @@ Currently:
 - **Queues**: linear and circular arrays (two conventions for `rear`), and linked list with `head` and `tail` (A Level).
 - **Binary search tree**, in three implementations: node objects, an array (children at 2i+1 and 2i+2) and an
   adjacency matrix. Insert, search, delete, and pre-, in- and post-order traversals written either recursively or
-  iteratively (with a stack), with the recursion shown as a call stack.
+  iteratively (with a stack), with the recursion shown as a call stack, and a breadth-first traversal with a queue.
 
 All code is shown in Python or OCR ERL (Exam Reference Language), as OOP or procedural code, and can be stepped
 through line by line (forwards and backwards) with a watch window and call stack.

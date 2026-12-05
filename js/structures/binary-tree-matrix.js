@@ -13,7 +13,7 @@
 import { RAISE } from './stack-shared.js';
 import { call, raise } from './call.js';
 import { TreeView } from '../tree-view.js';
-import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, withStack, treeDescriptor } from './tree-shared.js';
+import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, QUEUE_LINE, withStack, treeDescriptor } from './tree-shared.js';
 
 const SIZE = 20;
 
@@ -21,7 +21,7 @@ const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['node', 'current', 'placed', 'go_left', 'next_node'], assigns: ['root'] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['current'], assigns: [] },
   delete:    { label: 'Delete', name: { py: 'delete', ocr: 'delete' }, kind: 'function', params: ['value'], locals: ['parent', 'current', 'successor', 'kid'], assigns: ['root'] },
-  ...traversalMeta('node', { pre: ['stack', 'node', 'kid'], in: ['stack', 'current'], post: ['stack', 'current', 'last', 'top_node', 'right'] }),
+  ...traversalMeta('node', { pre: ['stack', 'node', 'kid'], in: ['stack', 'current'], post: ['stack', 'current', 'last', 'top_node', 'right'], bfs: ['queue', 'node', 'kid'] }),
   // called by the others to read the matrix (not a button): the node below `node` on one side, or None
   child:     { label: 'child', name: { py: 'child', ocr: 'child' }, kind: 'function', params: ['node', 'go_left'], ocrParams: ['node', 'goLeft'], locals: ['column'], assigns: [] }
 };
@@ -119,6 +119,25 @@ Object.assign(lines, walkListings({
 }));
 
 const STACK = STACK_LINE;
+// breadth-first: a Queue object holds the node numbers still to visit, so they come out level by level
+lines.breadthFirst = [
+  QUEUE_LINE,
+  { id: 'if',     ind: 1, py: 'if {root} is not None:',              ocr: 'if root != null then' },
+  { id: 'enq0',   ind: 2, py: 'queue.enqueue({root})',               ocr: 'queue.enqueue(root)' },
+  { id: 'endif0', ind: 1, py: null,                                  ocr: 'endif' },
+  { id: 'while',  ind: 1, py: 'while not queue.is_empty():',         ocr: 'while queue.isEmpty() == false' },
+  { id: 'deq',    ind: 2, py: 'node = queue.dequeue()',              ocr: 'node = queue.dequeue()' },
+  { id: 'print',  ind: 2, py: 'print({values}[node])',               ocr: 'print(values[node])' },
+  { id: 'kl',     ind: 2, py: 'kid = {child}(node, True)',           ocr: 'kid = child(node, true)' },
+  { id: 'ifl',    ind: 2, py: 'if kid is not None:',                 ocr: 'if kid != null then' },
+  { id: 'enql',   ind: 3, py: 'queue.enqueue(kid)',                  ocr: 'queue.enqueue(kid)' },
+  { id: 'endifl', ind: 2, py: null,                                  ocr: 'endif' },
+  { id: 'kr',     ind: 2, py: 'kid = {child}(node, False)',          ocr: 'kid = child(node, false)' },
+  { id: 'ifr',    ind: 2, py: 'if kid is not None:',                 ocr: 'if kid != null then' },
+  { id: 'enqr',   ind: 3, py: 'queue.enqueue(kid)',                  ocr: 'queue.enqueue(kid)' },
+  { id: 'endifr', ind: 2, py: null,                                  ocr: 'endif' },
+  { id: 'endw',   ind: 1, py: null,                                  ocr: 'endwhile' }
+];
 lines.preOrderIter = [
   STACK,
   { id: 'if',     ind: 1, py: 'if {root} is not None:',              ocr: 'if root != null then' },
@@ -416,6 +435,39 @@ function* preOrderIter(S, L) {
   return { msg: outputMsg('preOrder', S) };
 }
 
+function* breadthFirst(S, L) {
+  start(S);
+  const q = [];
+  yield { line: 'def', msg: 'Call breadth_first(). A queue holds the node numbers still to visit.' };
+  yield { line: 'queue', msg: 'Make an empty queue.' };
+  L.queue = showStack(q);
+  yield { line: 'if', msg: S.root === null ? 'The tree is empty, so there is nothing to enqueue.' : `The tree has a root, node ${S.root}.`, hl: at(S.root) };
+  if (S.root !== null) {
+    yield { line: 'enq0', msg: `Enqueue the root, node ${S.root}.`, hl: at(S.root) };
+    q.push(S.root); L.queue = showStack(q);
+  }
+  for (;;) {
+    yield { line: 'while', msg: q.length ? 'The queue is not empty, so there is still a node to visit.' : 'The queue is empty, so every node has been visited. The loop ends.' };
+    if (!q.length) break;
+    yield { line: 'deq', msg: `Dequeue the node at the front: node ${q[0]}.`, hl: at(q[0]) };
+    const n = q.shift(); L.node = n; L.queue = showStack(q);
+    yield { line: 'print', msg: `Output ${val(S, n)}.`, hl: at(n) };
+    emit(S, n);
+    for (const left of [true, false]) {
+      const k = left ? 'l' : 'r';
+      yield { line: 'k' + k, msg: `Ask child() for the ${left ? 'left' : 'right'} child of node ${n}.`, hl: at(n) };
+      const kid = yield* ask(S, L, 'k' + k, n, left);
+      L.kid = kid;
+      yield { line: 'if' + k, msg: kid === null ? `There is no ${left ? 'left' : 'right'} child.` : `The ${left ? 'left' : 'right'} child is node ${kid}.`, hl: at(n) };
+      if (kid !== null) {
+        yield { line: 'enq' + k, msg: `Enqueue node ${kid} at the back of the queue.`, hl: at(kid) };
+        q.push(kid); L.queue = showStack(q);
+      }
+    }
+  }
+  return { msg: outputMsg('breadthFirst', S) };
+}
+
 function* inOrderIter(S, L) {
   start(S);
   const st = [];
@@ -578,7 +630,7 @@ const convention = {
     return { size: SIZE, values: Array(SIZE).fill(null), matrix: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)), root: null, output: [], visited: [] };
   },
   setup: withStack(setup, SIZE),
-  ops: makeOps(OP_META, lines, { insert, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter, child: childGen })
+  ops: makeOps(OP_META, lines, { insert, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter, breadthFirst, child: childGen })
 };
 
 export const binaryTreeMatrix = {

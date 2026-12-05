@@ -1206,11 +1206,11 @@ const treeValues = (page) => page.locator('#stage .tnode .val').allTextContents(
 const arrayCell = (page, i) => page.locator('#stage .tcell').nth(i).locator('.val');
 async function buildTree(page, values) { for (const v of values) await finishOp(page, 'insert', v); }
 
-test('binary tree: the navigation offers it, and it starts empty with its five operations', async () => {
+test('binary tree: the navigation offers it, and it starts empty with its operations', async () => {
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');
   assert.equal(await page.locator('#h-ds').textContent(), 'Binary search tree');
-  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order', 'Breadth-first']);
   assert.equal(await page.locator('#sizeWrap').isVisible(), false);
   assert.equal(await page.locator('#stage .tnode').count(), 0);
   assert.equal(await page.locator('#stage .tcell').count(), 0, 'node objects have no array under them');
@@ -1377,6 +1377,32 @@ test('binary tree: the iterative traversals give the same output, with the stack
   await page.ctx.close();
 });
 
+test('trees: breadth-first is offered either way, steps with a queue in the watch window, and runs instantly with the code hidden', async () => {
+  for (const impl of ['bst', 'bstarray', 'bstmatrix']) {
+    const page = await open(`ds=tree&impl=${impl}&code=on&anim=off&lang=py&style=oop`);
+    await buildTree(page, ['50', '30', '70', '20']);
+    assert.equal(await page.locator('[data-op="breadthFirst"]').innerText(), 'Breadth-first');
+    await op(page, 'breadthFirst');
+    let sawQueue = false;
+    while (await page.locator('#next').isEnabled()) {
+      if (/queue\s*\[\S+, \S+\]/.test(await page.locator('#watch').innerText())) sawQueue = true;
+      await page.click('#next');
+    }
+    assert.ok(sawQueue, `${impl}: the queue is shown`);
+    assert.equal(await msg(page), 'Breadth-first: 50, 30, 70, 20');
+    assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['50', '30', '70', '20']);
+    await page.click('[data-trav="iter"]');
+    assert.equal(await page.locator('[data-op="breadthFirst"]').count(), 1, 'still offered with the iterative traversals');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  }
+  const hidden = await open('ds=tree&anim=off');
+  await buildTree(hidden, ['50', '30', '70']);
+  await op(hidden, 'breadthFirst');
+  assert.equal(await msg(hidden), 'Breadth-first: 50, 30, 70');
+  await hidden.ctx.close();
+});
+
 test('binary tree: the output area fills as a traversal prints, and clears for the next operation', async () => {
   const page = await open('ds=tree&code=on&anim=off');
   await buildTree(page, ['50', '30', '70']);
@@ -1500,7 +1526,7 @@ test('binary tree: the Recursive/Iterative switch swaps the traversal buttons an
   await page.click('#tabs [data-view="inOrder"]');
   await page.click('[data-trav="iter"]');
   assert.equal(await page.locator('[data-trav="iter"]').getAttribute('aria-pressed'), 'true');
-  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete', 'Pre-order', 'In-order', 'Post-order', 'Breadth-first']);
   assert.equal(await page.locator('[data-op="inOrderIter"]').count(), 1);
   assert.equal(await page.locator('[data-op="inOrder"]').count(), 0);
   assert.match(await page.locator('#code').innerText(), /def in_order_iterative\(self\):/, 'the listing shown follows the switch');

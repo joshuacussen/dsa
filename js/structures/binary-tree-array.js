@@ -11,7 +11,7 @@
 import { RAISE } from './stack-shared.js';
 import { call, raise } from './call.js';
 import { TreeView, drawArray } from '../tree-view.js';
-import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, withStack, treeDescriptor } from './tree-shared.js';
+import { less, same, traversalMeta, walkListings, traversals, outputMsg, makeOps, STACK_LINE, QUEUE_LINE, withStack, treeDescriptor } from './tree-shared.js';
 
 const SIZE = 31;          // the starting size: five levels
 const LIMIT = 127;        // the most it will grow to: seven levels
@@ -22,7 +22,7 @@ const OP_META = {
   grow:      { label: 'Grow', name: { py: 'grow', ocr: 'grow' }, kind: 'procedure', params: [], locals: ['new_size', 'new_items', 'i'], assigns: ['items', 'max_size'] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['index'], assigns: [] },
   delete:    { label: 'Delete', name: { py: 'delete', ocr: 'delete' }, kind: 'function', params: ['value'], locals: ['index', 'replacement'], assigns: [] },
-  ...traversalMeta('index', { pre: ['stack', 'index', 'child'], in: ['stack', 'index'], post: ['stack', 'index', 'last', 'top_index', 'right'] })
+  ...traversalMeta('index', { pre: ['stack', 'index', 'child'], in: ['stack', 'index'], post: ['stack', 'index', 'last', 'top_index', 'right'], bfs: ['queue', 'index', 'child'] })
 };
 
 /* ---------- listings ---------- */
@@ -112,6 +112,25 @@ Object.assign(lines, walkListings({
 const STACK = STACK_LINE;
 const IN = 'index < {max_size} and {items}[index] is not None';
 const IN_OCR = 'index < maxSize and items[index] != null';
+// breadth-first: a Queue object holds the indices still to visit, so they come out level by level
+lines.breadthFirst = [
+  QUEUE_LINE,
+  { id: 'if',     ind: 1, py: 'if {items}[0] is not None:',          ocr: 'if items[0] != null then' },
+  { id: 'enq0',   ind: 2, py: 'queue.enqueue(0)',                    ocr: 'queue.enqueue(0)' },
+  { id: 'endif0', ind: 1, py: null,                                  ocr: 'endif' },
+  { id: 'while',  ind: 1, py: 'while not queue.is_empty():',         ocr: 'while queue.isEmpty() == false' },
+  { id: 'deq',    ind: 2, py: 'index = queue.dequeue()',             ocr: 'index = queue.dequeue()' },
+  { id: 'print',  ind: 2, py: 'print({items}[index])',               ocr: 'print(items[index])' },
+  { id: 'cl',     ind: 2, py: 'child = 2 * index + 1',               ocr: 'child = 2 * index + 1' },
+  { id: 'ifl',    ind: 2, py: 'if child < {max_size} and {items}[child] is not None:', ocr: 'if child < maxSize and items[child] != null then' },
+  { id: 'enql',   ind: 3, py: 'queue.enqueue(child)',                ocr: 'queue.enqueue(child)' },
+  { id: 'endifl', ind: 2, py: null,                                  ocr: 'endif' },
+  { id: 'cr',     ind: 2, py: 'child = 2 * index + 2',               ocr: 'child = 2 * index + 2' },
+  { id: 'ifr',    ind: 2, py: 'if child < {max_size} and {items}[child] is not None:', ocr: 'if child < maxSize and items[child] != null then' },
+  { id: 'enqr',   ind: 3, py: 'queue.enqueue(child)',                ocr: 'queue.enqueue(child)' },
+  { id: 'endifr', ind: 2, py: null,                                  ocr: 'endif' },
+  { id: 'endw',   ind: 1, py: null,                                  ocr: 'endwhile' }
+];
 lines.preOrderIter = [
   STACK,
   { id: 'if',     ind: 1, py: 'if {items}[0] is not None:',          ocr: 'if items[0] != null then' },
@@ -361,6 +380,39 @@ function* preOrderIter(S, L) {
   return { msg: outputMsg('preOrder', S) };
 }
 
+function* breadthFirst(S, L) {
+  start(S);
+  const q = [];
+  yield { line: 'def', msg: 'Call breadth_first(). A queue holds the indices still to visit.' };
+  yield { line: 'queue', msg: 'Make an empty queue.' };
+  L.queue = showStack(q);
+  const some = has(S, 0);
+  yield { line: 'if', msg: some ? 'Index 0 holds the root, so the tree is not empty.' : 'Index 0 is empty, so the tree is empty.', hl: 0 };
+  if (some) {
+    yield { line: 'enq0', msg: 'Enqueue index 0, the root.', hl: 0 };
+    q.push(0); L.queue = showStack(q);
+  }
+  for (;;) {
+    yield { line: 'while', msg: q.length ? 'The queue is not empty, so there is still a node to visit.' : 'The queue is empty, so every node has been visited. The loop ends.' };
+    if (!q.length) break;
+    yield { line: 'deq', msg: `Dequeue the index at the front: ${q[0]}.`, hl: q[0] };
+    const i = q.shift(); L.index = i; L.queue = showStack(q);
+    yield { line: 'print', msg: `Output ${S.items[i]}.`, hl: i };
+    emit(S, i);
+    for (const left of [true, false]) {
+      const c = side(i, left), k = left ? 'l' : 'r';
+      yield { line: 'c' + k, msg: `The ${left ? 'left' : 'right'} child is at index ${c}.`, hl: i };
+      L.child = c;
+      yield { line: 'if' + k, msg: has(S, c) ? `Index ${c} holds ${S.items[c]}.` : c >= S.size ? `Index ${c} is past the end of the array.` : `Index ${c} is empty.`, hl: at(S, c) };
+      if (has(S, c)) {
+        yield { line: 'enq' + k, msg: `Enqueue index ${c} at the back of the queue.`, hl: c };
+        q.push(c); L.queue = showStack(q);
+      }
+    }
+  }
+  return { msg: outputMsg('breadthFirst', S) };
+}
+
 function* inOrderIter(S, L) {
   start(S);
   const st = [];
@@ -479,7 +531,7 @@ const convention = {
   id: 'default',
   init() { return { size: SIZE, items: Array(SIZE).fill(null), output: [], visited: [] }; },
   setup: withStack(setup, LIMIT),
-  ops: makeOps(OP_META, lines, { insert, grow, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter })
+  ops: makeOps(OP_META, lines, { insert, grow, search, delete: del, ...traversals(A), preOrderIter, inOrderIter, postOrderIter, breadthFirst })
 };
 
 export const binaryTreeArray = {

@@ -990,10 +990,42 @@ test('trees: the three implementations give the same traversal output', () => {
     const c = impl.conventions.default;
     const S = c.init(6);
     for (const v of values) run(c.ops.insert, S, v);
-    return ['preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter']
+    return ['preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter', 'breadthFirst']
       .map((k) => run(c.ops[k], S, impl.opMeta[k].rootArg ? impl.rootArg.start(S) : undefined).result.msg);
   });
   assert.deepEqual(outs[1], outs[0]);
   assert.deepEqual(outs[2], outs[0]);
   assert.equal(outs[0][1], 'In-order: 20, 30, 35, 40, 50, 60, 65, 70, 80');
+  assert.equal(outs[0][6], 'Breadth-first: 50, 30, 70, 20, 40, 60, 80, 35, 65');
+});
+
+test('trees: breadth-first visits level by level, left to right, and is offered either way', () => {
+  const next = rng(31);
+  for (const impl of Object.values(structures.tree.implementations)) {
+    const c = impl.conventions.default;
+    assert.ok(!impl.opMeta.breadthFirst.recursive && !impl.opMeta.breadthFirst.iterative, 'shown with either switch setting');
+    assert.match(run(c.ops.breadthFirst, c.init(6)).result.msg, /empty/);
+    for (let round = 0; round < 4; round++) {
+      const S = c.init(6), vals = [];
+      for (let i = 0; i < 15; i++) { const v = String(Math.floor(next() * 90) + 1); if (!run(c.ops.insert, S, v).result.error) vals.push(v); }
+      // reference: a level-order walk of a BST built from the same values
+      const root = { v: null }, ins = (n, v) => { if (n.v === null) { n.v = v; n.l = { v: null }; n.r = { v: null }; } else if (Number(v) < Number(n.v)) ins(n.l, v); else ins(n.r, v); };   // a repeated value goes right, as in insert
+      vals.forEach((v) => ins(root, v));
+      const want = [], q = [root];
+      while (q.length) { const n = q.shift(); if (n.v === null) continue; want.push(n.v); q.push(n.l, n.r); }
+      const { steps, result } = run(c.ops.breadthFirst, S);
+      assert.equal(result.msg, `Breadth-first: ${want.join(', ')}`, impl.id);
+      assert.ok(steps.some((st) => st.line === 'deq'));
+    }
+  }
+});
+
+test('trees: the setup listing always has the Queue class, for breadth-first', () => {
+  for (const impl of Object.values(structures.tree.implementations)) {
+    for (const lang of ['py', 'ocr']) for (const trav of ['rec', 'iter']) {
+      const t = impl.conventions.default.setup(lang, 'oop', 6, { trav }).map((l) => l.text);
+      assert.ok(t.includes(lang === 'py' ? 'class Queue:' : 'class Queue'), `${impl.id} ${lang} ${trav}`);
+      assert.ok(t.some((x) => /dequeue/.test(x)));
+    }
+  }
 });
