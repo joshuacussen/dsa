@@ -1660,3 +1660,17 @@ for (const impl of ['bst', 'bstarray', 'bstmatrix']) {
     await page.ctx.close();
   });
 }
+
+test('trees: a big tree stays readable; when it is still too wide it scrolls sideways, centred on the root', async () => {
+  const vals = ['58', '42', '88', '18', '57', '84', '99', '9', '28', '44', '68', '85', '96', '7', '19', '36', '43', '45', '66', '78', '94', '8', '12', '48', '11', '55'];
+  for (const code of ['off', 'on']) {
+    const page = await openWide(`ds=tree&impl=bst&anim=off&code=${code}`, 1366);
+    await buildTree(page, vals);
+    const scale = await page.locator('#stage .treescroll svg').evaluate((svg) => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width);
+    assert.ok(scale >= 0.69, `drawn at ${scale.toFixed(2)} of full size`);
+    const sc = await page.locator('#stage .treescroll').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, sl: e.scrollLeft }));
+    if (sc.sw > sc.cw) assert.ok(Math.abs(sc.sl - (sc.sw - sc.cw) / 2) < 2, 'scrolled to the root');
+    assert.deepEqual(page.errors, []);
+    await page.ctx.close();
+  }
+});

@@ -133,6 +133,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 /* The values a traversal has printed. Not drawn until there is something in it, but its space is kept so nothing jumps. */
 .output { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px auto 0; min-height: 36px; font: .95rem ui-monospace, Menlo, Consolas, monospace; }
 .output.empty { visibility: hidden; }
+.treescroll { overflow-x: auto; overflow-y: hidden; }
 .treedata { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .outlbl { color: var(--muted); font-size: .85rem; }
 .outvals { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -22,9 +22,12 @@ const make = (tag, attrs = {}) => {
 };
 
 export class SvgStage {
-  constructor(host, { padding = 14, maxScale = 1.25 } = {}) {
+  /** maxScale caps how large a drawing is shown; minScale (if given) is the smallest, below which the drawing
+      keeps its size and its container has to scroll. */
+  constructor(host, { padding = 14, maxScale = 1.25, minScale = 0 } = {}) {
     this.padding = padding;
     this.maxScale = maxScale;
+    this.minScale = minScale;
     this.svg = make('svg', { class: 'svgstage', role: 'img' });
     this.svg.innerHTML = '<defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="arrowhead"/></marker></defs>';
     this.layer = make('g');
@@ -69,6 +72,7 @@ export class SvgStage {
     // The element's size follows the viewBox, so a tween scales the drawing smoothly
     // instead of the element jumping to its final shape while the contents are still moving.
     this.svg.style.maxWidth = `${Math.round(b.w * this.maxScale)}px`;
+    if (this.minScale) this.svg.style.minWidth = `${Math.round(b.w * this.minScale)}px`;
     this.svg.style.aspectRatio = `${b.w} / ${b.h}`;
   }
 

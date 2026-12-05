@@ -1,9 +1,11 @@
 /* Draws a binary tree in an SVG stage, and the data it is stored in (an array or an adjacency matrix)
    in a second stage underneath.
 
-   Nodes are spread left to right in in-order (smallest on the left), one slot each, and a level
-   down is a row down, so the drawing is only as wide as the tree has nodes however deep it goes.
-   Inserting or deleting can move nodes along (animated).
+   The layout is the usual compact one (as in a textbook): each parent sits centred over its two children,
+   and a subtree is pushed only as far from its sibling as it must be for nodes on the same level to be a
+   slot apart, so nodes on different levels can share a column. A level down is a row down. Inserting or
+   deleting can move nodes along (animated). The drawing is never shrunk below MIN_SCALE: a tree too wide
+   for that scrolls sideways instead, starting centred on the root.
 
    The two parts are kept apart so that the data never moves: the tree's area keeps the same shape
    (a deeper or wider tree is drawn smaller inside it), and the data has its own area with fixed cells,
@@ -16,10 +18,11 @@
 
 import { SvgStage } from './svg-stage.js';
 
-const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 72, R = 21, CELL_H = 34, PER_ROW = 16;
-// the tree's area when there is a data area under it: room for five levels at full size, then it scales down
+const MIN_SCALE = 0.7;     // smallest drawing scale (below this the text is too small to read)
+const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 62, R = 21, CELL_H = 34, PER_ROW = 16;
+// the tree's area when there is a data area under it: room for seven levels (all the array can hold), so it never grows
 // (its top is fixed just above where the root is drawn, so a tree never slides up or down inside it)
-const TREE_Y = ROW_Y - R - 14, TREE_W = W + 40, TREE_H = 4 * ROW_Y + 2 * R + 40;
+const TREE_Y = ROW_Y - R - 14, TREE_W = W + 40, TREE_H = 6 * ROW_Y + 2 * R + 40;
 
 /** The array under the tree, 16 slots to a row (more slots add rows below, so a slot never moves). */
 export function drawArray({ g, S, hl, pos }) {
@@ -50,13 +53,13 @@ export class TreeView {
   constructor(stage, { objects = false, data = null } = {}) {
     this.objects = objects;
     this.data = data;
-    stage.innerHTML = '<div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>'
+    stage.innerHTML = '<div class="treescroll"></div><div class="floor"></div><div class="output" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>'
       + (data ? '<div class="treedata"></div>' : '');
     this.note = stage.querySelector('.floor');
     this.out = stage.querySelector('.outvals');
     this.box = stage.querySelector('.output');
-    this.stage = new SvgStage(stage);
-    stage.insertBefore(this.stage.svg, this.note);
+    this.scroller = stage.querySelector('.treescroll');
+    this.stage = new SvgStage(this.scroller, { minScale: MIN_SCALE });
     if (data) this.dataStage = new SvgStage(stage.querySelector('.treedata'), { maxScale: 1 });
     this.prev = null;
   }
@@ -66,16 +69,50 @@ export class TreeView {
   /** Where each node in the tree sits: id -> { idx, depth, x, y }. The top row is kept free for a node still being built. */
   layout(S) {
     const pos = new Map();
-    const slot = this.objects ? O_SLOT : SLOT_W, row = this.objects ? O_ROW : ROW_Y;
-    let rank = 0;
+    const slot = this.objects ? O_NODE + 20 : SLOT_W, row = this.objects ? O_ROW : ROW_Y;     // (node objects: a gap between neighbours)
+    const has = (id) => id !== null && id !== undefined && !!S.nodes[id];
+    // Lay out a subtree with its root at x = 0. Returns each node's x, and the leftmost and rightmost x on
+    // each level below (the contours), which is all that is needed to fit two subtrees side by side.
+    const place = (id) => {
+      const n = S.nodes[id];
+      const L = has(n.left) ? place(n.left) : null, R = has(n.right) ? place(n.right) : null;
+      let dl = 0, dr = 0;
+      if (L && R) {
+        let sep = slot;
+        for (let d = 0; d < Math.min(L.lo.length, R.lo.length); d++) sep = Math.max(sep, L.hi[d] - R.lo[d] + slot);
+        dl = -sep / 2; dr = sep / 2;
+      } else if (L) dl = -slot / 2;
+      else if (R) dr = slot / 2;
+      const xs = new Map([[id, 0]]), lo = [0], hi = [0];
+      for (const [T, dx] of [[L, dl], [R, dr]]) {
+        if (!T) continue;
+        for (const [k, x] of T.xs) xs.set(k, x + dx);
+        T.lo.forEach((v, d) => { lo[d + 1] = Math.min(lo[d + 1] ?? Infinity, v + dx); });
+        T.hi.forEach((v, d) => { hi[d + 1] = Math.max(hi[d + 1] ?? -Infinity, v + dx); });
+      }
+      return { xs, lo, hi };
+    };
+    if (!has(S.root)) return pos;
+    const { xs, lo } = place(S.root);
+    const shift = slot / 2 - Math.min(...lo);           // the leftmost node half a slot in from 0
     const walk = (id, idx, depth) => {
-      if (id === null || !S.nodes[id]) return;
+      if (!has(id)) return;
+      pos.set(id, { idx, depth, x: xs.get(id) + shift, y: (this.objects ? depth : depth + 1) * row });
       walk(S.nodes[id].left, 2 * idx + 1, depth + 1);
-      pos.set(id, { idx, depth, x: (rank++ + 0.5) * slot, y: (this.objects ? depth : depth + 1) * row });
       walk(S.nodes[id].right, 2 * idx + 2, depth + 1);
     };
     walk(S.root, 0, 0);
     return pos;
+  }
+
+  /** When the drawing is wider than the area (at its smallest scale), keep the root in view: centre it the
+      first time the drawing needs scrolling, and again whenever its width changes. */
+  keepRootInView() {
+    const sc = this.scroller;
+    const w = sc.scrollWidth;
+    if (w === this.scrolledFor) return;
+    this.scrolledFor = w;
+    sc.scrollLeft = (w - sc.clientWidth) / 2;            // the root is pinned to the middle of the drawing
   }
 
   /** The tree as linked node objects: left pointer, data, right pointer, and a root pointer above. */
@@ -150,8 +187,9 @@ export class TreeView {
       e.textContent = v;
       return e;
     }));
-    if (!opts.animate || !prev || !from) { g.setView(box); return; }
+    if (!opts.animate || !prev || !from) { g.setView(box); this.keepRootInView(); return; }
     g.morph({ nodes, arrows, prev, from, box, ms: opts.animate });
+    this.keepRootInView();
   }
 
   /** Widen or heighten a viewBox to the tree area's fixed shape, so the area keeps its size on the page and a
