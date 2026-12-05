@@ -44,9 +44,10 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | `?code=on` | Show the code at first (toggle still available) |
 | `?anim=on` or `off` | Animate changes in the linked drawings (hides its toggle) |
 | `?stack=on` or `off` | Show or hide the call stack card (hides its toggle) |
+| `?watch=on` or `off` | Show or hide the watch window (hides its toggle) |
 | `?codesize=s`, `m`, `l` or `xl` | Size of the code and watch window text (hides the Code size control) |
 | `?zoom=100`, `125` or `150` | Text and drawing size, for projecting (hides the zoom control) |
-| `?vars=off` | Hide the `top` pointer and variable chips |
+| `?vars=off` | Hide the `top` pointer, the state notes and the watch window |
 
 Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&vars=off`
 
@@ -79,11 +80,16 @@ operation.
 
 ## Layout
 
-On a wide screen the visual and the code sit side by side. Drag the divider between them (or focus it
-and use the left and right arrow keys, Shift for bigger steps; double-click or Home resets) to give
-either more room. The position is remembered. Below 860px the panels stack. The Zoom control scales
-everything up for a projector. Stepping (Step/Auto, Step back, Step forward, Step over, Finish, Speed) has its own card above the code. The Code
-size control in the header sets the text size of the code and the watch window.
+The left column has one card for the operations and settings, with the stepping controls (Step/Auto, Step back,
+Step forward, Step over, Finish, Speed) as its last row, and the visual under it. The right column holds the code,
+the watch window and the call stack; it stays in view and scrolls by itself. Each of those cards folds away from its
+header, and stays folded. The **View** menu in the header turns the code, the watch window and the call stack on and
+off, and holds Animate, Code size, Zoom (for a projector) and dark mode. With the code hidden, the visual gets nearly
+all the width and the watch window sits in a narrow column beside it.
+
+On a wide screen, drag the divider between the columns (or focus it and use the left and right arrow keys, Shift for
+bigger steps; double-click or Home resets) to give either more room. The position is remembered. Below 860px
+everything stacks.
 
 ## Deploying
 

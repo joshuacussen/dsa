@@ -14,8 +14,9 @@
    ?codesize=s | m | l | xl       size of the code and watch window text; hides its control
    ?anim=on | off                 animate changes in the linked drawings (on by default)
    ?stack=on | off                show or hide the call stack card (needs the code showing)
+   ?watch=on | off                show or hide the watch window (hides its control)
    ?zoom=100 | 125 | 150          text and drawing size (for projecting); hides the zoom control
-   ?vars=off                      hide the top pointer and the variable chips
+   ?vars=off                      hide the top pointer, the state notes and the watch window
 
    A setting that is fixed by the URL also hides its control, so a link can set a task
    such as "work out how this stack behaves" without giving the answer away. */
@@ -88,6 +89,13 @@ if (stackParam === 'off') stack = { value: false, locked: true };
 else if (stackParam === 'on') stack = { value: true, locked: true };
 else stack = { value: read('stack') !== 'off', locked: false };
 
+const varsOn = (params.get('vars') || '').toLowerCase() !== 'off';
+const watchParam = params.has('watch') ? params.get('watch').toLowerCase().trim() : null;
+let watch;
+if (!varsOn || watchParam === 'off') watch = { value: false, locked: true };
+else if (watchParam === 'on') watch = { value: true, locked: true };
+else watch = { value: read('watch') !== 'off', locked: false };
+
 const animParam = params.has('anim') ? params.get('anim').toLowerCase().trim() : null;
 let anim;
 if (animParam === 'off') anim = { value: false, locked: true };
@@ -104,18 +112,23 @@ export const settings = {
   lang: choice('lang', ['py', 'ocr'], 'py'),
   code,
   stack,
+  watch,
   anim,
   codesize: choice('codesize', ['s', 'm', 'l', 'xl'], 'm'),
   zoom: choice('zoom', ['100', '125', '150'], '100'),
-  vars: (params.get('vars') || '').toLowerCase() !== 'off'
+  vars: varsOn
 };
 
 export function update(key, value) {
   const s = settings[key];
   s.value = value;
-  if (!s.locked && !s.fromUrl) write(key, key === 'code' || key === 'stack' || key === 'anim' ? (value ? 'on' : 'off') : value);
+  if (!s.locked && !s.fromUrl) write(key, key === 'code' || key === 'stack' || key === 'watch' || key === 'anim' ? (value ? 'on' : 'off') : value);
 }
 
 /** Remember a value that is not one of the choices above (such as the divider position). */
+/** Whether a card is folded away (its header button), remembered per card. */
+export const collapsed = (id) => read('fold.' + id) === '1';
+export const setCollapsed = (id, v) => write('fold.' + id, v ? '1' : '0');
+
 export function stored(key) { return read(key); }
 export function store(key, value) { write(key, String(value)); }

@@ -30,11 +30,40 @@ nav button:disabled { opacity: .55; cursor: not-allowed; }
   header nav { order: 3; flex-basis: 100%; }
 }
 .grid { display: grid; grid-template-columns: var(--cols, minmax(0, 1fr) 16px minmax(0, 1fr)); gap: 0; align-items: start; }
-.grid.no-code { grid-template-columns: minmax(0, 1100px); justify-content: center; }
+/* code hidden: the visual gets nearly all the width, with the watch window in a narrow column (or alone, centred) */
+.grid.no-code { grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); column-gap: 16px; }
+.grid.no-side { grid-template-columns: minmax(0, 1100px); justify-content: center; }
+/* the right-hand column stays in view and scrolls by itself, so the code can be read without losing the visual */
+.side { position: sticky; top: 12px; max-height: calc((100vh - 24px) / var(--zoom, 1)); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 860px) {
-  .grid { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+  .grid, .grid.no-code { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
   .divider { display: none; }
+  .side { position: static; max-height: none; overflow: visible; }
 }
+
+/* the View menu in the header */
+.viewmenu { position: relative; }
+#viewBtn::after { content: ""; display: inline-block; margin-left: 8px; border: 5px solid transparent; border-top-color: currentColor; transform: translateY(2px); }
+.viewpanel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 240px;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+.viewpanel hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; width: 100%; }
+.vitem { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: .9rem; cursor: pointer; }
+.vitem > input[type="checkbox"] { order: 2; width: 18px; height: 18px; accent-color: var(--accent); }
+.vitem .pill { order: 2; }
+
+/* the stepping controls, as the last row of the operations card */
+.steprow { margin: 10px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+#opsCard > .row:last-of-type { margin-bottom: 0; }
+
+/* cards that fold away from their header */
+.card h2 .cardtoggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.card h2 .cardtoggle::before { content: ""; border: 5px solid transparent; border-top-color: currentColor; transform: translateY(2px); transition: transform .15s; }
+.card.folded h2 .cardtoggle::before { transform: rotate(-90deg) translateX(-2px); }
+.card h2 .cardtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.card.folded h2 { margin-bottom: 0; }
 
 /* The draggable divider between the visual and the code */
 .main, .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -201,3 +230,5 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .svgstage .tcell:not(.empty) .cellbox { fill: var(--accent-soft); stroke: var(--accent); }
 .svgstage .tcell.hl .cellbox { fill: var(--hl); }
 .svgstage .idx { fill: var(--muted); font-size: 14px; }
+
+.steprow #speed { width: 90px; }

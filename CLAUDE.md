@@ -62,7 +62,7 @@ returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 
 ## Watch window and stepping back
 
-The watch window (`#watch`, under the visual; Joshua expects a show/hide toggle for it later) replaced
+The watch window (`#watch`, in the right column under the code; toggled from the View menu) replaced
 the variable chips. Blocks: attributes (`self.x` / `x` / camelCase in ERL), the running function's frame
 with parameters and declared `locals` (op metadata, e.g. `locals: ['value']` on pop/dequeue; unassigned
 ones read "not assigned yet"), the innermost callee's frame during a call (its parameters and its own `locals`, kept per frame by `call()`), Returned, and "Exception raised" (red) when an operation ended in a raise. Changes since the previous
@@ -81,13 +81,15 @@ Step over is still an ordinary step count and Step back works as usual.
 
 ## Layout
 
-`.app` is up to 1600px wide. A grid holds the main column (`.main`: separate cards `#opsCard` operations and settings, `#stepCard` stepping, `#visualCard` the visualisation and message, `#watchCard` the watch window), a draggable divider (`#divider`, keyboard
-accessible, 25%–75%, remembered in `dsv.split`) and the right column (`#side`: `#codeCard`, then `#stackCard` under it); below 860px it stacks in that order. A Zoom
-control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code and watch window text size is a
-setting (header "Code size", `?codesize=s|m|l|xl`, CSS variable `--code-size`); an earlier automatic scaling
-by container query was removed because Joshua did not like the size changing. The step controls are their own
-card (`#stepCard`, labelled "Step back" / "Step forward"), in the main column under the operations; it is hidden with the code. Joshua uses it both
-projected in lessons and on students' laptops/Chromebooks.
+`.app` is up to 1600px wide. Redesigned (December 2026) to give the visual more room. A grid holds the main column (`.main`: `#opsCard`, operations and settings with the stepping controls as its last row, `#stepCard`, a `.steprow` div hidden with the code; then `#visualCard`, the visualisation and message), a draggable divider (`#divider`, keyboard
+accessible, 25%–75%, remembered in `dsv.split`) and the right column (`#side`: `#codeCard`, `#watchCard`, `#stackCard`, in that order). `#side` is `position: sticky` with its own scroll (`max-height` divided by `--zoom`, because CSS zoom scales `vh`); below 860px everything stacks in that order. With the code hidden, `.grid.no-code` gives the watch window a narrow column; with the watch window off too, `.grid.no-side` centres the visual alone.
+
+The header has the nav and a **View menu** (`#viewBtn` / `#viewPanel`, closes on Escape or an outside click) holding the card toggles `#showCode`, `#showWatch` (`settings.watch`, `?watch=on|off`, forced off by `?vars=off`), `#showStack`, plus `#showAnim`, `#codeSize`, `#zoom` and `#theme`; each sits in a `*Wrap` label that `applyVisibility()` hides when a URL locks it. Code, watch and call stack cards are `.collapsible`: the `.cardtoggle` button in the `h2` folds the `.cardbody` (remembered as `dsv.fold.<id>`). UI tests open the menu with `viewMenu(page)` before touching its controls.
+
+A Zoom control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code and watch window text size is a
+setting ("Code size", `?codesize=s|m|l|xl`, CSS variable `--code-size`); an earlier automatic scaling
+by container query was removed because Joshua did not like the size changing. Joshua uses it both
+projected in lessons and on students' laptops/Chromebooks (1366×768 is the size to check).
 
 ## Decisions for trees (agreed with Joshua, built)
 

@@ -20,7 +20,7 @@
     "./js/engine.js": "./js/engine.js?v=96596d59",
     "./js/linked-view.js": "./js/linked-view.js?v=b720e76a",
     "./js/queue-view.js": "./js/queue-view.js?v=ccacca06",
-    "./js/settings.js": "./js/settings.js?v=5daef7a8",
+    "./js/settings.js": "./js/settings.js?v=c3d4ce73",
     "./js/stack-view.js": "./js/stack-view.js?v=88af6324",
     "./js/structures/binary-tree-array.js": "./js/structures/binary-tree-array.js?v=11f31083",
     "./js/structures/binary-tree-matrix.js": "./js/structures/binary-tree-matrix.js?v=51a418ae",
@@ -46,7 +46,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=92c5aafc">
+<link rel="stylesheet" href="css/style.css?v=fef5409d">
 </head>
 <body>
 <div class="app">
@@ -57,16 +57,25 @@
       <button disabled title="Coming soon" id="navSoon">Tree</button>
     </nav>
     <div class="actions">
-      <label class="small" id="codeSizeWrap">Code size
-        <select id="codeSize" aria-label="Code size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select>
-      </label>
-      <label class="small" id="zoomWrap">Zoom
-        <select id="zoom" aria-label="Zoom"><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
-      </label>
-      <label class="small" id="showCodeWrap"><input type="checkbox" id="showCode"> Show code</label>
-      <label class="small" id="animWrap"><input type="checkbox" id="showAnim"> Animate</label>
-      <label class="small" id="showStackWrap"><input type="checkbox" id="showStack"> Call stack</label>
-      <label class="pill" title="Dark mode"><input type="checkbox" id="theme" role="switch" aria-label="Dark mode"><span class="track" aria-hidden="true"><span class="thumb"></span></span></label>
+      <div class="viewmenu">
+        <button class="btn" id="viewBtn" type="button" aria-expanded="false" aria-controls="viewPanel">View</button>
+        <div class="viewpanel" id="viewPanel" role="group" aria-label="View" hidden>
+          <label class="vitem" id="showCodeWrap"><input type="checkbox" id="showCode"> Code</label>
+          <label class="vitem" id="showWatchWrap"><input type="checkbox" id="showWatch"> Watch window</label>
+          <label class="vitem" id="showStackWrap"><input type="checkbox" id="showStack"> Call stack</label>
+          <label class="vitem" id="animWrap"><input type="checkbox" id="showAnim"> Animate</label>
+          <hr>
+          <label class="vitem" id="codeSizeWrap">Code size
+            <select id="codeSize" aria-label="Code size"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option><option value="xl">Extra large</option></select>
+          </label>
+          <label class="vitem" id="zoomWrap">Zoom
+            <select id="zoom" aria-label="Zoom"><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select>
+          </label>
+          <label class="vitem" id="themeWrap">Dark mode
+            <span class="pill"><input type="checkbox" id="theme" role="switch" aria-label="Dark mode"><span class="track" aria-hidden="true"><span class="thumb"></span></span></span>
+          </label>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -102,11 +111,8 @@
         <label class="small" id="sizeWrap">Size <select id="size" aria-label="Size"></select></label>
         <button class="btn" id="reset" type="button">Clear stack</button>
       </div>
-    </section>
 
-    <section class="card" id="stepCard" aria-labelledby="h-step">
-      <h2 id="h-step">Step through the code</h2>
-      <div class="row" id="steps">
+      <div class="row steprow" id="stepCard" role="group" aria-label="Step through the code">
         <div class="seg" role="group" aria-label="Run mode">
           <button type="button" data-mode="step" aria-pressed="true">Step</button>
           <button type="button" data-mode="auto" aria-pressed="false">Auto</button>
@@ -127,17 +133,14 @@
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="card" id="watchCard" aria-labelledby="h-watch">
-      <h2 id="h-watch">Watch window</h2>
-      <div class="watch" id="watch" aria-label="Watch window: variables"></div>
-    </section>
     </div>
 
     <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize the visual and code panels" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0" title="Drag to resize. Double-click to reset."></div>
 
     <div class="side" id="side">
-      <section class="card" id="codeCard" aria-labelledby="h-code">
-        <h2 id="h-code">Code</h2>
+      <section class="card collapsible" id="codeCard" aria-labelledby="h-code">
+        <h2 id="h-code"><button type="button" class="cardtoggle" aria-expanded="true" aria-controls="codeBody">Code</button></h2>
+        <div class="cardbody" id="codeBody">
         <div class="row">
           <div class="seg" id="langSeg" role="group" aria-label="Language">
             <button type="button" data-lang="py" aria-pressed="true">Python</button>
@@ -154,17 +157,26 @@
           <h3 id="callTitle"></h3>
           <div class="code" id="callCode"></div>
         </div>
-
+        </div>
       </section>
 
-      <section class="card" id="stackCard" aria-labelledby="h-stack">
-        <h2 id="h-stack">Call stack</h2>
-        <div id="stack"></div>
+      <section class="card collapsible" id="watchCard" aria-labelledby="h-watch">
+        <h2 id="h-watch"><button type="button" class="cardtoggle" aria-expanded="true" aria-controls="watchBody">Watch window</button></h2>
+        <div class="cardbody" id="watchBody">
+          <div class="watch" id="watch" aria-label="Watch window: variables"></div>
+        </div>
+      </section>
+
+      <section class="card collapsible" id="stackCard" aria-labelledby="h-stack">
+        <h2 id="h-stack"><button type="button" class="cardtoggle" aria-expanded="true" aria-controls="stackBody">Call stack</button></h2>
+        <div class="cardbody" id="stackBody">
+          <div id="stack"></div>
+        </div>
       </section>
     </div>
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=ef2a842f"></script>
+<script type="module" src="js/main.js?v=b837e2da"></script>
 </body>
 </html>

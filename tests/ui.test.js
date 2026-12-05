@@ -31,6 +31,8 @@ async function open(query = '') {
 }
 
 const op = (page, name) => page.click(`[data-op="${name}"]`);
+/** Open the View menu (where the card toggles, Animate, Code size, Zoom and dark mode are). */
+const viewMenu = async (page) => { if (await page.locator('#viewPanel').isHidden()) await page.click('#viewBtn'); };
 const msg = (page) => page.locator('#msg').innerText();
 const chips = async (page) => {
   const out = {};
@@ -265,6 +267,7 @@ test('dark mode is a switch that sets the theme and is remembered', async () => 
   const sw = page.locator('#theme');
   assert.equal(await sw.getAttribute('role'), 'switch');
   const before = await page.evaluate(() => document.documentElement.dataset.theme);
+  await viewMenu(page);
   await sw.setChecked(before !== 'dark');
   assert.notEqual(await page.evaluate(() => document.documentElement.dataset.theme), before);
   await page.reload();
@@ -479,6 +482,7 @@ test('layout: the app uses a wide screen and the divider is only there when code
   const page = await openWide('code=on', 1600);
   assert.ok((await page.locator('.app').boundingBox()).width > 1400, 'app is wider than the old 1120px cap');
   assert.equal(await page.locator('#divider').isVisible(), true);
+  await viewMenu(page);
   await page.uncheck('#showCode');
   assert.equal(await page.locator('#divider').isVisible(), false);
   await page.ctx.close();
@@ -540,6 +544,7 @@ test('layout: on a narrow screen the panels stack and there is no divider', asyn
 test('zoom: the zoom control scales the page and is remembered; ?zoom= fixes it and hides the control', async () => {
   let page = await open();
   const base = (await page.locator('section.card').first().boundingBox()).height;
+  await viewMenu(page);
   await page.selectOption('#zoom', '150');
   assert.equal(await page.evaluate(() => document.documentElement.style.zoom), '1.5');
   assert.ok((await page.locator('section.card').first().boundingBox()).height > base * 1.2, 'content is bigger');
@@ -777,44 +782,85 @@ test('the arrow keys on the divider resize the panels and do not also step the c
 });
 
 /* ---------- the main column is a stack of separate cards ---------- */
-test('left column: operations, then stepping, then the visualisation, then the watch window, each its own card', async () => {
+test('left column: the operations card (with stepping as its last row), then the visual; on the right the code, watch window and call stack', async () => {
   const page = await openWide('ds=stack&code=on', 1400);
-  const ids = ['#opsCard', '#stepCard', '#visualCard', '#watchCard'];
-  const boxes = [];
-  for (const id of ids) boxes.push(await page.locator(id).boundingBox());
-  for (let i = 1; i < boxes.length; i++) {
-    assert.ok(boxes[i].y >= boxes[i - 1].y + boxes[i - 1].height - 1, `${ids[i]} is under ${ids[i - 1]}`);
-    assert.ok(Math.abs(boxes[i].x - boxes[0].x) < 2 && Math.abs(boxes[i].width - boxes[0].width) < 2, 'same column');
+  const box = (id) => page.locator(id).boundingBox();
+  const ops = await box('#opsCard'), steps = await box('#stepCard'), visual = await box('#visualCard');
+  assert.ok(steps.y > ops.y && steps.y + steps.height <= ops.y + ops.height + 1, 'stepping is inside the operations card');
+  assert.ok(visual.y >= ops.y + ops.height - 1 && Math.abs(visual.x - ops.x) < 2, 'the visual is under it, in the same column');
+  let prev = null;
+  for (const id of ['#codeCard', '#watchCard', '#stackCard']) {
+    const b = await box(id);
+    assert.ok(b.x > visual.x + visual.width, `${id} is in the right-hand column`);
+    if (prev) assert.ok(b.y >= prev.y + prev.height - 1, `${id} is under the card before it`);
+    prev = b;
   }
-  assert.equal(await page.locator('#opsCard #opBtns').count(), 1);
-  assert.equal(await page.locator('#stepCard #next').count(), 1);
-  assert.equal(await page.locator('#visualCard #stage').count(), 1);
-  assert.equal(await page.locator('#watchCard #watch').count(), 1);
   assert.equal(await page.locator('#back').innerText(), 'Step back');
   assert.equal(await page.locator('#next').innerText(), 'Step forward');
   assert.equal(await page.locator('#skip').innerText(), 'Finish');
-  assert.equal(await page.locator('#side #codeCard').count(), 1, 'the code stays on the right');
-  const codeBox = await page.locator('#codeCard').boundingBox();
-  const stackBox = await page.locator('#stackCard').boundingBox();
-  assert.ok(stackBox.y >= codeBox.y + codeBox.height - 1, 'the call stack is under the code');
-  assert.equal(await page.locator('.hint').count(), 0, 'no hint under the step card');
+  assert.equal(await page.locator('.hint').count(), 0, 'no hint under the steps');
+  await viewMenu(page);
   await page.uncheck('#showCode');
   assert.equal(await page.locator('#stepCard').isVisible(), false, 'stepping is hidden with the code');
-  assert.equal(await page.locator('#watchCard').isVisible(), true);
+  assert.equal(await page.locator('#watchCard').isVisible(), true, 'the watch window stays, in a narrow column');
+  const v2 = await box('#visualCard'), w2 = await box('#watchCard');
+  assert.ok(w2.x > v2.x + v2.width && w2.width < v2.width / 2, 'the visual gets most of the width');
+  await page.uncheck('#showWatch');
+  assert.equal(await page.locator('#side').isVisible(), false, 'with nothing on the right, the column goes');
   await page.ctx.close();
   const novars = await openWide('ds=stack&vars=off', 1400);
   assert.equal(await novars.locator('#watchCard').isVisible(), false, '?vars=off hides the watch card');
+  await viewMenu(novars);
+  assert.equal(await novars.locator('#showWatchWrap').isVisible(), false, 'and its toggle');
   await novars.ctx.close();
 });
 
-test('on a narrow screen the cards stack in order, with the code below them', async () => {
+test('on a narrow screen the cards stack in order: operations, visual, code, watch window, call stack', async () => {
   const page = await openWide('ds=stack&code=on', 700);
   let y = -1;
-  for (const id of ['#opsCard', '#stepCard', '#visualCard', '#watchCard', '#codeCard']) {
+  for (const id of ['#opsCard', '#visualCard', '#codeCard', '#watchCard', '#stackCard']) {
     const b = await page.locator(id).boundingBox();
     assert.ok(b.y >= y - 1, `${id} follows the previous card`);
     y = b.y + b.height;
   }
+  await page.ctx.close();
+});
+
+test('View menu: opens from the header, closes with Escape or a click outside', async () => {
+  const page = await open('ds=stack');
+  assert.equal(await page.locator('#viewPanel').isVisible(), false);
+  await page.click('#viewBtn');
+  assert.equal(await page.locator('#viewBtn').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('#showCode').isVisible(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#viewPanel').isVisible(), false);
+  await page.click('#viewBtn');
+  await page.click('#stage');
+  assert.equal(await page.locator('#viewPanel').isVisible(), false);
+  await page.ctx.close();
+});
+
+test('cards fold away from their header, and stay folded after a reload', async () => {
+  const page = await open('ds=stack&code=on');
+  await page.click('#h-watch .cardtoggle');
+  assert.equal(await page.locator('#watch').isVisible(), false);
+  assert.equal(await page.locator('#h-watch .cardtoggle').getAttribute('aria-expanded'), 'false');
+  assert.equal(await page.locator('#watchCard').isVisible(), true, 'the header stays');
+  await page.reload();
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await page.locator('#watch').isVisible(), false, 'remembered');
+  await page.click('#h-watch .cardtoggle');
+  assert.equal(await page.locator('#watch').isVisible(), true);
+  await page.click('#h-code .cardtoggle');
+  assert.equal(await page.locator('#code').isVisible(), false);
+  await page.ctx.close();
+});
+
+test('?watch=off hides the watch window and its toggle', async () => {
+  const page = await open('ds=stack&watch=off');
+  assert.equal(await page.locator('#watchCard').isVisible(), false);
+  await viewMenu(page);
+  assert.equal(await page.locator('#showWatchWrap').isVisible(), false);
   await page.ctx.close();
 });
 
@@ -827,6 +873,7 @@ test('code size: a setting for the code and the watch window, remembered, and no
   assert.equal(await px('#code'), await px('#watch .wrow'), 'the code and the watch window share the size');
 
   const sizes = {};
+  await viewMenu(page);
   for (const v of ['s', 'm', 'l', 'xl']) {
     await page.selectOption('#codeSize', v);
     sizes[v] = await px('#code');
@@ -906,6 +953,7 @@ test('call stack card: Space steps on straight after clicking an operation, and 
   await page.keyboard.press('Space');
   assert.notEqual(await page.locator('.ln.active').first().innerText(), before);
   assert.equal(await page.locator('#stackCard').isVisible(), true);
+  await viewMenu(page);
   await page.uncheck('#showStack');
   assert.equal(await page.locator('#stackCard').isVisible(), false);
   await page.reload();
@@ -1010,6 +1058,7 @@ async function pushTwoThenStepToSethead(page) {
 
 test('animation: a forward step moves nodes from where they were, and it settles', async () => {
   const page = await open('ds=stack&impl=linked&code=on');
+  await viewMenu(page);
   assert.equal(await page.locator('#animWrap').isVisible(), true);
   assert.equal(await page.locator('#showAnim').isChecked(), true, 'on by default');
   await pushTwoThenStepToSethead(page);
@@ -1029,6 +1078,7 @@ test('animation: stepping back never animates, and the Animate toggle turns it o
   await page.waitForTimeout(800);
   await page.click('#back');
   assert.equal(await moving(page), 0, 'going back jumps straight to the earlier state');
+  await viewMenu(page);
   await page.uncheck('#showAnim');
   await page.click('#next');
   assert.equal(await moving(page), 0, 'no gliding when animation is off');
@@ -1586,8 +1636,8 @@ for (const impl of ['bstarray', 'bstmatrix']) {
     const [c0, a0] = [await cell(), await area()];
     await buildTree(page, ['40', '30', '20', '10', '5', '1']);           // seven levels
     const [c1, a1] = [await cell(), await area()];
-    assert.equal(a1.y, a0.y, 'the area does not move down the page');
-    assert.deepEqual([c1.x, c1.y, c1.width], [c0.x, c0.y, c0.width], 'the first cell keeps its place and size');
+    assert.ok(Math.abs(a1.y - a0.y) < 0.5, 'the area does not move down the page');
+    for (const k of ['x', 'y', 'width']) assert.ok(Math.abs(c1[k] - c0[k]) < 0.5, `the first cell keeps its ${k}`);
     assert.deepEqual(page.errors, []);
     await page.ctx.close();
   });

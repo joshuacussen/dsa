@@ -1,4 +1,4 @@
-import { settings, update, stored, store, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
+import { settings, update, stored, store, collapsed, setCollapsed, implementation, updateImplementation, urlImplementation, urlHasDs } from './settings.js';
 import { structures, STRUCTURE_IDS, conventionFor } from './structures/index.js';
 import { Runner } from './engine.js';
 import { renderWatch, renderStack } from './watch-view.js';
@@ -225,15 +225,21 @@ function render() {
 
 function applyVisibility() {
   const showCode = settings.code.value;
-  $('#side').hidden = !showCode;
+  const showWatch = settings.watch.value;
+  // the right-hand column holds the code, the watch window and the call stack; it goes when none of them is shown
+  $('#side').hidden = !showCode && !showWatch;
+  $('#codeCard').hidden = !showCode;
   $('#stepCard').hidden = !showCode;
-  $('#watchCard').hidden = !settings.vars;
-  $('#stackCard').hidden = !settings.stack.value;
+  $('#watchCard').hidden = !showWatch;
+  $('#stackCard').hidden = !showCode || !settings.stack.value;
+  $('#showWatchWrap').hidden = settings.watch.locked;
+  $('#showWatch').checked = showWatch;
   $('#animWrap').hidden = settings.anim.locked || !struct.animates || !showCode;
   $('#showAnim').checked = settings.anim.value;
   $('#showStackWrap').hidden = settings.stack.locked || !showCode;
   $('#showStack').checked = settings.stack.value;
-  $('#grid').classList.toggle('no-code', !showCode);
+  $('#grid').classList.toggle('no-code', !showCode && showWatch);     // a narrow column for the watch window alone
+  $('#grid').classList.toggle('no-side', !showCode && !showWatch);
   $('#divider').hidden = !showCode;
   $('#zoomWrap').hidden = settings.zoom.locked;
   $('#codeSizeWrap').hidden = settings.codesize.locked;
@@ -456,6 +462,34 @@ $('#showStack').addEventListener('change', (e) => {
   applyVisibility();
 });
 
+$('#showWatch').addEventListener('change', (e) => {
+  update('watch', e.target.checked);
+  applyVisibility();
+});
+
+/* The View menu: which cards are shown, and how things look. */
+function openView(open) {
+  $('#viewPanel').hidden = !open;
+  $('#viewBtn').setAttribute('aria-expanded', String(open));
+}
+$('#viewBtn').addEventListener('click', () => openView($('#viewPanel').hidden));
+document.addEventListener('click', (e) => { if (!e.target.closest('.viewmenu')) openView(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#viewPanel').hidden) { openView(false); $('#viewBtn').focus(); }
+});
+
+/* Cards that can be folded away from their header (remembered). */
+$$('.collapsible').forEach((card) => {
+  const btn = card.querySelector('.cardtoggle');
+  const set = (folded) => {
+    card.classList.toggle('folded', folded);
+    btn.setAttribute('aria-expanded', String(!folded));
+    card.querySelector('.cardbody').hidden = folded;
+  };
+  set(collapsed(card.id));
+  btn.addEventListener('click', () => { const f = !card.classList.contains('folded'); setCollapsed(card.id, f); set(f); });
+});
+
 $('#showCode').addEventListener('change', (e) => {
   update('code', e.target.checked);
   if (!e.target.checked) runner.runAll();   // finish any run quietly
@@ -609,6 +643,7 @@ applyCodeSize(settings.codesize.value);
 
 function applyZoom(z) {
   document.documentElement.style.zoom = z === '100' ? '' : String(Number(z) / 100);
+  document.documentElement.style.setProperty('--zoom', String(Number(z) / 100));    // so the side column still fits the screen
   $('#zoom').value = z;
 }
 $('#zoom').addEventListener('change', (e) => { update('zoom', e.target.value); applyZoom(e.target.value); });
