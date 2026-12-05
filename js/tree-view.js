@@ -1,8 +1,9 @@
 /* Draws a binary tree in an SVG stage, with the same tree as an array underneath.
 
-   Every position in the tree has a fixed place (the root in the middle, each level halving the
-   space), so inserting a node never moves the others. The array under it uses the usual numbering:
-   the root is index 0 and the node at index i has its children at 2i+1 and 2i+2.
+   Nodes are spread left to right in in-order (smallest on the left), one slot each, and a level
+   down is a row down, so the drawing is only as wide as the tree has nodes however deep it goes.
+   Inserting or deleting can move nodes along (animated). The array under it (array tree only) uses the
+   usual numbering: the root is index 0 and the node at index i has its children at 2i+1 and 2i+2.
 
    It knows the shape of the state (S.root, S.nodes, S.fresh, S.visited, S.output) but nothing about
    how operations work. Same interface as the other views: build(size) and render(S, convention, hl,
@@ -29,15 +30,15 @@ export class TreeView {
 
   build() { this.stage.clear(); this.prev = null; }
 
-  /** Where each node in the tree sits: id -> { idx, depth, x, y }. */
-  layout(S, width = this.objects ? O_W : W) {
+  /** Where each node in the tree sits: id -> { idx, depth, x, y }. The top row is kept free for a node still being built. */
+  layout(S) {
     const pos = new Map();
+    const slot = this.objects ? O_SLOT : SLOT_W, row = this.objects ? O_ROW : ROW_Y;
+    let rank = 0;
     const walk = (id, idx, depth) => {
       if (id === null || !S.nodes[id]) return;
-      const across = idx - (2 ** depth - 1);
-      const row = this.objects ? O_ROW : ROW_Y;
-      pos.set(id, { idx, depth, x: (across + 0.5) * (width / 2 ** depth), y: depth * row });
       walk(S.nodes[id].left, 2 * idx + 1, depth + 1);
+      pos.set(id, { idx, depth, x: (rank++ + 0.5) * slot, y: (this.objects ? depth : depth + 1) * row });
       walk(S.nodes[id].right, 2 * idx + 2, depth + 1);
     };
     walk(S.root, 0, 0);
@@ -48,14 +49,11 @@ export class TreeView {
   renderObjects(S, hl, opts) {
     const g = this.stage;
     g.clear();
-    // only as wide as the levels in use need, so a small tree gets big nodes; a new level reshapes it (animated)
-    const depth = (id) => (id === null || !S.nodes[id] ? 0 : 1 + Math.max(depth(S.nodes[id].left), depth(S.nodes[id].right)));
-    const levels = Math.max(3, depth(S.root));
-    const width = 2 ** (levels - 1) * O_SLOT;
-    const pos = this.layout(S, width);
+    const pos = this.layout(S);
+    const levels = Math.max(1, ...[...pos.values()].map((p) => p.depth + 1));
     const nodes = new Map();
     const arrows = new Map();
-    const rootX = width / 2, rootY = -(O_H / 2 + O_ROOT_GAP);
+    const rootX = S.root !== null && pos.get(S.root) ? pos.get(S.root).x : 3 * O_SLOT, rootY = -(O_H / 2 + O_ROOT_GAP);
 
     // the root pointer, above the root node (or crossed out when the tree is empty)
     const rp = g.group('tailptr');
@@ -72,7 +70,7 @@ export class TreeView {
 
     // a node that has been made but not linked in yet waits in the top left corner
     const place = new Map(pos);
-    if (S.fresh !== null && S.nodes[S.fresh] && !pos.has(S.fresh)) place.set(S.fresh, { x: O_NODE / 2 + 4, y: 0, loose: true });
+    if (S.fresh !== null && S.nodes[S.fresh] && !pos.has(S.fresh)) place.set(S.fresh, { x: rootX - O_NODE / 2 - 50, y: rootY, loose: true });
 
     for (const [id, p] of place) {
       const n = S.nodes[id];
@@ -99,7 +97,7 @@ export class TreeView {
     }
 
     const from = g.settled;
-    const box = g.fit({ minWidth: width + 40, minHeight: (levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60, defer: true, align: 'start' });
+    const box = g.fit({ minWidth: 7 * O_SLOT, minHeight: Math.max(3, levels - 1) * O_ROW + O_H + O_ROOT_GAP + 60, defer: true, align: 'start' });
     const prev = this.prev;
     this.prev = SvgStage.snapshot(nodes, arrows);
     this.finish(S, opts, { nodes, arrows, prev, from, box });
@@ -125,7 +123,7 @@ export class TreeView {
     const g = this.stage;
     g.clear();
     const pos = this.layout(S);
-    const levels = Math.max(3, ...[...pos.values()].map((p) => p.depth + 1));
+    const levels = Math.max(1, ...[...pos.values()].map((p) => p.depth + 1));
 
     const nodes = new Map();
     const edges = new Map();
@@ -144,7 +142,7 @@ export class TreeView {
 
     // a node that has been made but not linked in yet waits in the top left corner
     const place = new Map(pos);
-    if (S.fresh !== null && S.nodes[S.fresh] && !pos.has(S.fresh)) place.set(S.fresh, { x: 28, y: 0, loose: true });
+    if (S.fresh !== null && S.nodes[S.fresh] && !pos.has(S.fresh)) place.set(S.fresh, { x: (pos.has(S.root) ? pos.get(S.root).x : 3 * SLOT_W) - 2 * R - 24, y: 0, loose: true });
 
     for (const [id, p] of place) {
       const n = S.nodes[id];
@@ -158,9 +156,9 @@ export class TreeView {
     }
 
     // the same tree as an array
-    const count = 2 ** levels - 1;
+    const count = S.size;
     const byIdx = new Map([...pos].map(([id, p]) => [p.idx, id]));
-    const top = (levels - 1) * ROW_Y + R + 34;
+    const top = levels * ROW_Y + R + 34;
     for (let i = 0; i < count; i++) {
       const x = (i % PER_ROW) * SLOT_W, y = top + Math.floor(i / PER_ROW) * (CELL_H + 22);
       const id = byIdx.get(i);

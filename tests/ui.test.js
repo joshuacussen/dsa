@@ -1177,9 +1177,13 @@ test('binary tree (array): smaller values go left, bigger go right, and the arra
   const expected = { 0: '50', 1: '30', 2: '70', 3: '20', 4: '40' };
   for (const [i, v] of Object.entries(expected)) assert.equal(await arrayCell(page, Number(i)).textContent(), v, `array index ${i}`);
   assert.equal(await page.locator('#stage .tcell:not(.empty)').count(), 5);
-  assert.equal(await page.locator('#stage .tcell').count(), 7, 'three levels need seven cells');
-  await buildTree(page, ['10', '5']);                       // 10 is at depth 3, 5 at depth 4 (five levels)
-  assert.equal(await page.locator('#stage .tcell').count(), 31, 'five levels need thirty-one cells');
+  assert.equal(await page.locator('#stage .tcell').count(), 31, 'the array starts with room for five levels');
+  await buildTree(page, ['90', '95', '97']);                // a chain down the right to the fifth level: still 31 slots
+  assert.equal(await page.locator('#stage .tcell').count(), 31);
+  await buildTree(page, ['98']);                            // the sixth level needs index 62, so the array grows
+  assert.equal(await msg(page), 'Inserted 98.');
+  assert.equal(await page.locator('#stage .tcell').count(), 63, 'the array doubled (plus one) to make room for another level');
+  assert.equal(await arrayCell(page, 62).textContent(), '98');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });
@@ -1203,12 +1207,12 @@ test('binary tree: search finds a value or says it is not there, and the travers
   await page.ctx.close();
 });
 
-test('binary tree: a sixth level is refused with a message, and the tree is left as it was', async () => {
+test('binary tree: an eighth level is refused with a message, and the tree is left as it was', async () => {
   const page = await open('ds=tree');
-  await buildTree(page, ['1', '2', '3', '4', '5']);
-  await finishOp(page, 'insert', '6');
-  assert.match(await msg(page), /five levels/);
-  assert.deepEqual((await treeValues(page)).sort(), ['1', '2', '3', '4', '5']);
+  await buildTree(page, ['1', '2', '3', '4', '5', '6', '7']);
+  await finishOp(page, 'insert', '8');
+  assert.match(await msg(page), /seven levels/);
+  assert.deepEqual((await treeValues(page)).sort(), ['1', '2', '3', '4', '5', '6', '7']);
   await page.ctx.close();
 });
 
@@ -1276,7 +1280,7 @@ test('binary tree: insert shows the loop, current and placed in the watch window
   assert.ok(lines.some((l) => /current\.left = newNode/.test(l)), 'then the new node is placed');
   assert.deepEqual(await page.locator('#watch .wblock').nth(1).locator('.wname').allTextContents(), ['value', 'newNode', 'current', 'placed']);
   assert.equal(await page.locator('#watch .wblock').nth(1).locator('.wval').nth(3).innerText(), 'true');
-  assert.deepEqual(await treeValues(page), ['50', '30']);
+  assert.deepEqual((await treeValues(page)).sort(), ['30', '50']);
   await page.ctx.close();
 });
 
@@ -1358,9 +1362,10 @@ test('array binary tree: it has its own implementation, with values stored at 2i
   assert.ok(deepest >= 4);
   assert.equal(await msg(page), 'Pre-order: 50, 30, 20, 70');
   assert.match(await page.locator('#code').innerText(), /self\.items/);
-  await buildTree(page, ['10', '5']);
-  await finishOp(page, 'insert', '1');
-  assert.match(await msg(page), /five levels/);
+  await buildTree(page, ['90', '91', '92', '93', '94', '95']);   // down the right to the seventh level: the array has grown twice
+  assert.equal(await page.locator('#stage .tcell').count(), 127);
+  await finishOp(page, 'insert', '96');
+  assert.match(await msg(page), /cannot grow/);
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });

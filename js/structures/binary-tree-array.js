@@ -3,7 +3,9 @@
 
    Insert and search use a loop. The three traversals are written both ways: recursive (each call
    is a step-through frame whose argument is an index) and iterative (a stack of indices).
-   The array has room for five levels (31 slots), so a value that would need a sixth is refused.
+   The array starts with room for five levels (31 slots). When a value needs a slot past the end, insert
+   calls grow(), which copies everything into an array twice the size plus one (another level), up to
+   seven levels (127 slots); beyond that grow() raises an exception.
    State: { size, items: [value|null ...], output: [value...], visited: [index...] }. */
 
 import { RAISE } from './stack-shared.js';
@@ -11,13 +13,16 @@ import { call } from './call.js';
 import { TreeView } from '../tree-view.js';
 import { less, same } from './binary-tree.js';
 
-const SIZE = 31;
+const SIZE = 31;          // the starting size: five levels
+const LIMIT = 127;        // the most it will grow to: seven levels
 
 const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
 const trav = (label, py, ocr) => ({ label, name: { py, ocr }, kind: 'procedure', params: ['index'], rootArg: true, assigns: [] });
 const iter = (label, py, ocr, locals) => ({ label, name: { py, ocr }, kind: 'procedure', params: [], locals, assigns: [] });
 const OP_META = {
   insert:    { label: 'Insert', name: { py: 'insert', ocr: 'insert' }, kind: 'procedure', params: ['value'], locals: ['index'], assigns: [] },
+  // called by insert when the array is too small (not a button)
+  grow:      { label: 'Grow', name: { py: 'grow', ocr: 'grow' }, kind: 'procedure', params: [], locals: ['new_size', 'new_items', 'i'], assigns: ['items', 'max_size'] },
   search:    { label: 'Search', name: { py: 'search', ocr: 'search' }, kind: 'function', params: ['value'], locals: ['index'], assigns: [] },
   delete:    { label: 'Delete', name: { py: 'delete', ocr: 'delete' }, kind: 'function', params: ['value'], locals: ['index', 'replacement'], assigns: [] },
   preOrder:  trav('Pre-order', 'pre_order', 'preOrder'),
@@ -29,8 +34,19 @@ const OP_META = {
 };
 
 /* ---------- listings ---------- */
-const FULL = 'No space in the array';
 const lines = {
+  grow: [
+    { id: 'limit',  ind: 1, py: `if 2 * {max_size} + 1 > ${LIMIT}:`,      ocr: `if 2 * maxSize + 1 > ${LIMIT} then` },
+    { id: 'raise',  ind: 2, ...RAISE('Tree too large') },
+    { id: 'endlim', ind: 1, py: null,                                     ocr: 'endif' },
+    { id: 'size',   ind: 1, py: 'new_size = 2 * {max_size} + 1',           ocr: 'newSize = 2 * maxSize + 1' },
+    { id: 'new',    ind: 1, py: 'new_items = [None] * new_size',           ocr: 'array newItems[newSize]' },
+    { id: 'for',    ind: 1, py: 'for i in range({max_size}):',             ocr: 'for i = 0 to maxSize - 1' },
+    { id: 'copy',   ind: 2, py: 'new_items[i] = {items}[i]',               ocr: 'newItems[i] = items[i]' },
+    { id: 'next',   ind: 1, py: null,                                      ocr: 'next i' },
+    { id: 'setit',  ind: 1, py: '{items} = new_items',                     ocr: 'items = newItems' },
+    { id: 'setsz',  ind: 1, py: '{max_size} = new_size',                   ocr: 'maxSize = newSize' }
+  ],
   insert: [
     { id: 'idx',    ind: 1, py: 'index = 0',                                ocr: 'index = 0' },
     { id: 'while',  ind: 1, py: 'while {items}[index] is not None:',        ocr: 'while items[index] != null' },
@@ -40,7 +56,7 @@ const lines = {
     { id: 'gor',    ind: 3, py: 'index = 2 * index + 2',                    ocr: 'index = 2 * index + 2' },
     { id: 'endlt',  ind: 2, py: null,                                       ocr: 'endif' },
     { id: 'full',   ind: 2, py: 'if index >= {max_size}:',                  ocr: 'if index >= maxSize then' },
-    { id: 'raise',  ind: 3, ...RAISE(FULL) },
+    { id: 'grow',   ind: 3, py: '{grow}()',                                 ocr: 'grow()' },
     { id: 'endfull', ind: 2, py: null,                                      ocr: 'endif' },
     { id: 'endw',   ind: 1, py: null,                                       ocr: 'endwhile' },
     { id: 'set',    ind: 1, py: '{items}[index] = value',                   ocr: 'items[index] = value' }
@@ -175,6 +191,34 @@ const TITLES = { preOrder: 'Pre-order', inOrder: 'In-order', postOrder: 'Post-or
 const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
 const emit = (S, i) => { S.output.push(S.items[i]); S.visited.push(i); };
 
+/** Make the array twice the size plus one (one more level) and copy everything across. Returns false if it raised. */
+function* grow(S, L) {
+  yield { line: 'def', msg: `Call grow(). The array has ${S.size} slots and the new value needs a slot past the end.` };
+  yield { line: 'limit', msg: 2 * S.size + 1 > LIMIT ? `A bigger array would have ${2 * S.size + 1} slots, which is more than the ${LIMIT} allowed.` : `A bigger array would have ${2 * S.size + 1} slots, which is within the ${LIMIT} allowed.` };
+  if (2 * S.size + 1 > LIMIT) {
+    yield { line: 'raise', msg: 'The tree is too large, so raise an exception.', error: true };
+    return { msg: '', ret: false };
+  }
+  const size = 2 * S.size + 1;
+  yield { line: 'size', msg: `new_size is twice the old size plus one: ${size}. That adds a whole new level.` };
+  L.new_size = size;
+  yield { line: 'new', msg: `Make a new array with ${size} empty slots.` };
+  const items = Array(size).fill(null);
+  L.new_items = `${size} slots`;
+  for (let i = 0; i < S.size; i++) {
+    yield { line: 'for', msg: `i is ${i}.` };
+    L.i = i;
+    yield { line: 'copy', msg: S.items[i] === null ? `Copy the empty slot ${i} across.` : `Copy ${S.items[i]} from index ${i} into the new array.` };
+    items[i] = S.items[i];
+  }
+  yield { line: 'for', msg: `Every slot has been copied, so the loop ends.` };
+  yield { line: 'setit', msg: 'items now refers to the new, bigger array.' };
+  S.items = items;
+  yield { line: 'setsz', msg: `max_size is now ${size}.` };
+  S.size = size;
+  return { msg: '', ret: true };
+}
+
 function* insert(S, L, v) {
   start(S);
   yield { line: 'def', msg: `Call insert(${v}). We want to add ${v} to the tree, in the right place.` };
@@ -192,8 +236,10 @@ function* insert(S, L, v) {
     L.index = i;
     yield { line: 'full', msg: i >= S.size ? `Index ${i} is past the end of the array, which only has ${S.size} slots.` : `Index ${i} is inside the array.`, hl: at(S, i) };
     if (i >= S.size) {
-      yield { line: 'raise', msg: 'There is no space left on this branch, so raise an exception.', error: true };
-      return { msg: `The array only has room for five levels, so ${v} was not added.`, error: true };
+      yield { line: 'grow', msg: 'The array is too small, so call grow() to make a bigger one.' };
+      const ok = yield* call('grow', 'grow', grow(S, L), []);
+      if (!ok) return { msg: `The array cannot grow any more, so ${v} was not added.`, error: true };
+      yield { line: 'grow', msg: `grow() has finished. The array now has ${S.size} slots.`, hl: at(S, i) };
     }
   }
   yield { line: 'set', msg: `Store ${v} at index ${i}.`, hl: i };
@@ -454,7 +500,7 @@ class ArrayTreeView {
       if (has(S, i)) nodes[i + 1] = { id: i + 1, data, left: has(S, 2 * i + 1) ? 2 * i + 2 : null, right: has(S, 2 * i + 2) ? 2 * i + 3 : null };
     });
     const slot = typeof hl === 'number' && hl < S.size ? hl : null;
-    const T = { root: has(S, 0) ? 1 : null, nodes, fresh: null, output: S.output, visited: S.visited.map((i) => i + 1), hlSlot: slot };
+    const T = { size: S.size, root: has(S, 0) ? 1 : null, nodes, fresh: null, output: S.output, visited: S.visited.map((i) => i + 1), hlSlot: slot };
     this.view.render(T, convention, slot !== null && has(S, slot) ? slot + 1 : null, opts);
   }
 }
@@ -463,7 +509,7 @@ const convention = {
   id: 'default',
   init() { return { size: SIZE, items: Array(SIZE).fill(null), output: [], visited: [] }; },
   setup,
-  ops: Object.fromEntries(OP_ORDER.map((k) => [k, { ...OP_META[k], lines: lines[k], gen: { insert, search, delete: del, preOrder: traversal('preOrder'), inOrder: traversal('inOrder'), postOrder: traversal('postOrder'), preOrderIter, inOrderIter, postOrderIter }[k] }]))
+  ops: Object.fromEntries([...OP_ORDER, 'grow'].map((k) => [k, { ...OP_META[k], lines: lines[k], gen: { insert, grow, search, delete: del, preOrder: traversal('preOrder'), inOrder: traversal('inOrder'), postOrder: traversal('postOrder'), preOrderIter, inOrderIter, postOrderIter }[k] }]))
 };
 
 export const binaryTreeArray = {

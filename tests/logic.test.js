@@ -594,15 +594,15 @@ test('binary tree: the iterative traversals give the same output as the recursiv
   assert.match(runTop(S, 'preOrderIter').result.msg, /empty/);
 });
 
-test('binary tree: in-order gives sorted values, and a tree that is five levels deep refuses a sixth', () => {
+test('binary tree: in-order gives sorted values, and a tree that is seven levels deep refuses an eighth', () => {
   const S = tconv.init(6);
-  for (const v of ['1', '2', '3', '4', '5']) assert.ok(!run(tconv.ops.insert, S, v).result.error);   // a chain: five levels
-  const refused = run(tconv.ops.insert, S, '6').result;
+  for (const v of ['1', '2', '3', '4', '5', '6', '7']) assert.ok(!run(tconv.ops.insert, S, v).result.error);   // a chain: seven levels
+  const refused = run(tconv.ops.insert, S, '8').result;
   assert.ok(refused.error);
-  assert.match(refused.msg, /five levels/);
+  assert.match(refused.msg, /seven levels/);
   runTop(S, 'inOrder');
-  assert.deepEqual(S.output, ['1', '2', '3', '4', '5'], 'the refused node left no trace');
-  assert.equal(Object.keys(S.nodes).length, 5, 'the refused node is thrown away');
+  assert.deepEqual(S.output, ['1', '2', '3', '4', '5', '6', '7'], 'the refused node left no trace');
+  assert.equal(Object.keys(S.nodes).length, 7, 'the refused node is thrown away');
   runTop(S, 'preOrder');
   assert.equal(S.fresh, null);
 });
@@ -714,16 +714,28 @@ test('array binary tree matches the node-based tree and the reference model, rec
   }
 });
 
-test('array binary tree: values sit at 2i+1 and 2i+2, and a sixth level is refused', () => {
+test('array binary tree: values sit at 2i+1 and 2i+2, it grows when a level is needed, and stops at seven levels', () => {
   const S = aconv.init();
+  assert.equal(S.size, 31, 'it starts with room for five levels');
   for (const v of ['50', '30', '70', '20', '40']) run(aconv.ops.insert, S, v);
   assert.deepEqual(S.items.slice(0, 5), ['50', '30', '70', '20', '40']);
+  assert.equal(S.size, 31, 'an ordinary tree never makes it grow');
   const T = aconv.init();
-  for (const v of ['1', '2', '3', '4', '5']) assert.ok(!run(aconv.ops.insert, T, v).result.error);
-  const { result, steps } = run(aconv.ops.insert, T, '6');
-  assert.ok(result.error);
-  assert.ok(steps.some((s) => s.error));
-  assert.equal(T.items.filter((x) => x !== null).length, 5);
+  for (const v of ['1', '2', '3', '4', '5']) run(aconv.ops.insert, T, v);
+  assert.equal(T.size, 31);
+  const grown = run(aconv.ops.insert, T, '6');             // the sixth level needs index 31
+  assert.equal(T.size, 63);
+  assert.equal(T.items.length, 63);
+  assert.deepEqual([0, 2, 6, 14, 30, 62].map((i) => T.items[i]), ['1', '2', '3', '4', '5', '6'], 'the values are where they were, and 6 is at the new index 62');
+  assert.ok(grown.steps.some((s) => s.frame === 'grow'), 'growing runs as a call frame');
+  assert.ok(grown.steps.filter((s) => s.line === 'copy' && s.frame === 'grow').length >= 31, 'every slot is copied');
+  run(aconv.ops.insert, T, '7');
+  assert.equal(T.size, 127);
+  const refused = run(aconv.ops.insert, T, '8');
+  assert.ok(refused.result.error);
+  assert.ok(refused.steps.some((s) => s.error));
+  assert.equal(T.size, 127, 'it does not grow beyond seven levels');
+  assert.equal(T.items.filter((x) => x !== null).length, 7);
 });
 
 test('array binary tree: highlighted lines exist in every language and style', () => {

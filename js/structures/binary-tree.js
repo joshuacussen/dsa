@@ -4,7 +4,7 @@
    each call is a step-through frame (see call.js), so the call stack card shows the recursion
    growing and shrinking. Output from the traversals is collected in S.output.
 
-   The drawing has room for five levels, so inserting a node on a sixth is refused.
+   The tree can have up to seven levels (MAX_DEPTH), so inserting a node on an eighth is refused.
    State: { root: id|null, nextId, nodes: { id: { id, data, left, right } }, fresh: id|null,
             output: [data...], visited: [id...] }. */
 
@@ -12,7 +12,8 @@ import { RAISE } from './stack-shared.js';
 import { call } from './call.js';
 import { TreeView } from '../tree-view.js';
 
-const MAX_DEPTH = 4;      // depths 0 to 4 are five levels
+const MAX_DEPTH = 6;      // depths 0 to 6 are seven levels
+const LEVELS = 'seven';   // MAX_DEPTH + 1, in words, for messages
 
 const OP_ORDER = ['insert', 'search', 'delete', 'preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter'];
 const OP_META = {
@@ -253,9 +254,9 @@ function* insert(S, L, v) {
     yield { line: L1.test, msg: n[side] === null ? `Is there a node on the ${side} of ${n.data}? No, the ${side} is empty.` : `Is there a node on the ${side} of ${n.data}? Yes, it holds ${S.nodes[n[side]].data}.`, hl: cur };
     if (n[side] === null) {
       if (depthOf(S, cur) + 1 > MAX_DEPTH) {
-        yield { line: L1.place, msg: 'The drawing only has room for five levels, so this node cannot be placed.', error: true, hl: cur };
+        yield { line: L1.place, msg: `The tree can only have ${LEVELS} levels, so this node cannot be placed.`, error: true, hl: cur };
         delete S.nodes[id]; S.fresh = null;       // the unplaced node is thrown away
-        return { msg: `The tree can only show five levels, so ${v} was not added.`, error: true };
+        return { msg: `The tree can only have ${LEVELS} levels, so ${v} was not added.`, error: true };
       }
       yield { line: L1.place, msg: `Put the new node on the ${side} of ${n.data}.`, hl: cur };
       n[side] = id;
