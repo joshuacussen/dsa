@@ -1667,7 +1667,7 @@ test('trees: a big tree stays readable; when it is still too wide it scrolls sid
     const page = await openWide(`ds=tree&impl=bst&anim=off&code=${code}`, 1366);
     await buildTree(page, vals);
     const scale = await page.locator('#stage .treescroll svg').evaluate((svg) => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width);
-    assert.ok(scale >= 0.69, `drawn at ${scale.toFixed(2)} of full size`);
+    assert.ok(scale >= 0.79, `drawn at ${scale.toFixed(2)} of full size`);
     const sc = await page.locator('#stage .treescroll').evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, sl: e.scrollLeft }));
     if (sc.sw > sc.cw) assert.ok(Math.abs(sc.sl - (sc.sw - sc.cw) / 2) < 2, 'scrolled to the root');
     assert.deepEqual(page.errors, []);

@@ -18,7 +18,7 @@
 
 import { SvgStage } from './svg-stage.js';
 
-const MIN_SCALE = 0.7;     // smallest drawing scale (below this the text is too small to read)
+const MIN_SCALE = 0.8;     // smallest drawing scale (below this the text is too small to read)
 const SLOT_W = 56, W = 16 * SLOT_W, ROW_Y = 62, R = 21, CELL_H = 34, PER_ROW = 16;
 // the tree's area when there is a data area under it: room for seven levels (all the array can hold), so it never grows
 // (its top is fixed just above where the root is drawn, so a tree never slides up or down inside it)
