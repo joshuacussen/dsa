@@ -9,7 +9,7 @@
    State: { size, items: [value|null ...], output: [value...], visited: [index...] }. */
 
 import { RAISE } from './stack-shared.js';
-import { call } from './call.js';
+import { call, raise } from './call.js';
 import { TreeView } from '../tree-view.js';
 import { less, same } from './binary-tree.js';
 
@@ -191,13 +191,13 @@ const TITLES = { preOrder: 'Pre-order', inOrder: 'In-order', postOrder: 'Post-or
 const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
 const emit = (S, i) => { S.output.push(S.items[i]); S.visited.push(i); };
 
-/** Make the array twice the size plus one (one more level) and copy everything across. Returns false if it raised. */
+/** Make the array twice the size plus one (one more level) and copy everything across, or raise if that is too big. */
 function* grow(S, L) {
   yield { line: 'def', msg: `Call grow(). The array has ${S.size} slots and the new value needs a slot past the end.` };
   yield { line: 'limit', msg: 2 * S.size + 1 > LIMIT ? `A bigger array would have ${2 * S.size + 1} slots, which is more than the ${LIMIT} allowed.` : `A bigger array would have ${2 * S.size + 1} slots, which is within the ${LIMIT} allowed.` };
   if (2 * S.size + 1 > LIMIT) {
-    yield { line: 'raise', msg: 'The tree is too large, so raise an exception.', error: true };
-    return { msg: '', ret: false };
+    yield { line: 'raise', msg: 'The tree is too large, so raise an exception. It ends grow() and insert() too.', error: true };
+    throw raise('Tree too large', 'Exception: Tree too large. The array cannot grow any more, so the value was not added.');
   }
   const size = 2 * S.size + 1;
   yield { line: 'size', msg: `new_size is twice the old size plus one: ${size}. That adds a whole new level.` };
@@ -216,7 +216,7 @@ function* grow(S, L) {
   S.items = items;
   yield { line: 'setsz', msg: `max_size is now ${size}.` };
   S.size = size;
-  return { msg: '', ret: true };
+  return { msg: '' };
 }
 
 function* insert(S, L, v) {
@@ -237,8 +237,7 @@ function* insert(S, L, v) {
     yield { line: 'full', msg: i >= S.size ? `Index ${i} is past the end of the array, which only has ${S.size} slots.` : `Index ${i} is inside the array.`, hl: at(S, i) };
     if (i >= S.size) {
       yield { line: 'grow', msg: 'The array is too small, so call grow() to make a bigger one.' };
-      const ok = yield* call('grow', 'grow', grow(S, L), []);
-      if (!ok) return { msg: `The array cannot grow any more, so ${v} was not added.`, error: true };
+      yield* call('grow', 'grow', (CL) => grow(S, CL), []);         // may raise, which ends insert too
       yield { line: 'grow', msg: `grow() has finished. The array now has ${S.size} slots.`, hl: at(S, i) };
     }
   }

@@ -31,7 +31,7 @@ const OP_META = {
   inOrderIter:   iter('In-order', 'in_order_iterative', 'inOrderIterative', ['stack', 'current']),
   postOrderIter: iter('Post-order', 'post_order_iterative', 'postOrderIterative', ['stack', 'current', 'last', 'top_node', 'right']),
   // called by the others to read the matrix (not a button): the node below `node` on one side, or None
-  child:     { label: 'child', name: { py: 'child', ocr: 'child' }, kind: 'function', params: ['node', 'go_left'], ocrParams: ['node', 'goLeft'], assigns: [] }
+  child:     { label: 'child', name: { py: 'child', ocr: 'child' }, kind: 'function', params: ['node', 'go_left'], ocrParams: ['node', 'goLeft'], locals: ['column'], assigns: [] }
 };
 
 /* ---------- listings ---------- */
@@ -208,6 +208,7 @@ function* childGen(S, L, node, goLeft) {
   yield { line: 'def', msg: `Call child(${node}, ${goLeft ? 'True' : 'False'}). Look along row ${node} of the matrix for a 1 in a column whose value is ${goLeft ? 'smaller' : 'not smaller'} than ${val(S, node)}.`, hl: at(node) };
   for (let j = 0; j < S.size; j++) {
     yield { line: 'for', msg: `column is ${j}.`, hl: { node, cell: [node, j] } };
+    L.column = j;
     const edge = S.matrix[node][j] === 1;
     const match = edge && less(S.values[j], S.values[node]) === goLeft;
     yield { line: 'match', msg: !edge ? `matrix[${node}][${j}] is 0, so there is no edge to ${j}.` : match ? `matrix[${node}][${j}] is 1 and ${val(S, j)} is ${goLeft ? 'smaller' : 'not smaller'} than ${val(S, node)}, so ${j} is the ${side} child.` : `matrix[${node}][${j}] is 1, but ${val(S, j)} is on the other side of ${val(S, node)}, so it is not the ${side} child.`, hl: { node, cell: [node, j] } };
@@ -220,7 +221,7 @@ function* childGen(S, L, node, goLeft) {
   return { msg: '', ret: null };
 }
 /** child() as a step-through frame called from line `from`. */
-const ask = (S, L, from, node, goLeft) => call(from, 'child', childGen(S, L, node, goLeft), [node, goLeft]);
+const ask = (S, L, from, node, goLeft) => call(from, 'child', (CL) => childGen(S, CL, node, goLeft), [node, goLeft]);
 
 function* insert(S, L, v) {
   start(S);

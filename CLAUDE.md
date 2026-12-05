@@ -65,7 +65,7 @@ returns `{msg, ret?, error?}`. Line ids link the listing to the generator.
 The watch window (`#watch`, under the visual; Joshua expects a show/hide toggle for it later) replaced
 the variable chips. Blocks: attributes (`self.x` / `x` / camelCase in ERL), the running function's frame
 with parameters and declared `locals` (op metadata, e.g. `locals: ['value']` on pop/dequeue; unassigned
-ones read "not assigned yet"), a callee frame during a call, and Returned. Changes since the previous
+ones read "not assigned yet"), the innermost callee's frame during a call (its parameters and its own `locals`, kept per frame by `call()`), Returned, and "Exception raised" (red) when an operation ended in a raise. Changes since the previous
 step are highlighted with the old value (`noteChanges`). The **call stack** is its own card (`#stackCard`, header "Call stack" toggle, `?stack=on|off`): `stackFrames()` in `main.js` lists the running frames newest first (callee with "called from line N", then the operation with its argument, then Main program), drawn by `renderStack`. After an operation starts in code mode, focus moves to Step forward so Space/Enter steps with no mouse trip. Frames are the start of the recursion call-frame
 stack planned for trees.
 
@@ -99,11 +99,7 @@ projected in lessons and on students' laptops/Chromebooks.
    and an array-based linked list with a free list (A Level). Possible extra circular variants (spare slot,
    or front + length with no rear) only if wanted; he teaches the length attribute (see below).
    Linked lists are A Level only.
-2. Agreed after the design review (December 2026), not done yet: each call frame gets its **own local
-   variables** (today a callee shows only its parameters, so `column` in the matrix's `child()` and
-   `grow()`'s locals are invisible, and `grow()` writes into its caller's `L`); **exceptions raised inside a
-   call** modelled properly (today `call()` only passes back `ret`, so `grow()` signals a raise by returning
-   false); the node-object tree's seven-level limit is not in its code, so it should be a plain message, not an
+2. Agreed after the design review (December 2026), not done yet: the node-object tree's seven-level limit is not in its code, so it should be a plain message, not an
    error on a code line; the `Stack` class the iterative traversals use is not shown in setup; the three tree
    files repeat much of their code (traversals, messages, helpers; `less`/`same` live in `binary-tree.js`) and
    should share a module; `rootArg`/`rootStart`/`argText` overlap. A "Step over" button would help long
@@ -134,6 +130,8 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 - Naming: the capacity is `max_size` in Python and `maxSize` in OCR ERL (Joshua's choice; `size` alone is no longer used in listings, messages or chips). The JS state field is still `S.size`, and the "Size" selector keeps its label. Variable chips switch to camelCase when OCR is selected.
 - Linear queue has no `length`: empty is `rear < front` (last-item) or `front == rear` (next-free); full is rear at the end of the array even when slots behind `front` are free (drawn hatched, kind `wasted`). `empty=reset` puts both pointers back to the start when the queue empties.
 - Operations call each other as step-through frames (`call()` in `structures/call.js`): pop, peek and dequeue call `is_empty()`, push and enqueue call `is_full()`; the callee's listing shows in a panel under the code.
+- A callee with local variables is passed to `call()` as a function, `(CL) => grow(S, CL)`, so it gets its own locals object (never the caller's `L`); they travel in `frames[i].locals` and show in the watch window (declare them in `opMeta[key].locals`).
+- **Raising:** yield the error step on the raise line, then `throw raise(exception, msg)` (`call.js`). Nothing catches it, so it unwinds every open call; `Runner.advance` turns a `Raised` into a finished operation `{msg, error: true, raised}`, and main.js shows the "Exception raised" block. Any other thrown error is a real bug and is rethrown.
 - Circular queue state keeps a `live` array (drawing aid) so slots turn live/ghost at the right step; queue `length` distinguishes full from empty. OCR uses `MOD`, Python `%`.
 - The code card is `hidden` but its listing is still in the DOM when code is off.
 

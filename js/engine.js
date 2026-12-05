@@ -1,7 +1,11 @@
 /* Runs an operation (a generator) one step at a time, or automatically, or all at once.
 
    A generator yields BEFORE each line runs, so the line being shown is the next one
-   to execute. When it finishes, its return value describes the outcome. */
+   to execute. When it finishes, its return value describes the outcome. If the code being shown
+   raises an exception (a Raised thrown from any depth of calls), the operation ends there, with
+   { msg, error: true, raised } as its outcome. */
+
+import { Raised } from './structures/call.js';
 
 export class Runner {
   constructor() {
@@ -32,7 +36,13 @@ export class Runner {
 
   advance(silent = false) {
     if (!this.gen) return;
-    const r = this.gen.next();
+    let r;
+    try {
+      r = this.gen.next();
+    } catch (e) {
+      if (!(e instanceof Raised)) throw e;
+      r = { done: true, value: { msg: e.msg, error: true, raised: e.exception } };
+    }
     if (r.done) {
       this.stop();
       this.finished = true;

@@ -1496,3 +1496,44 @@ test('ERL: a keyword after a dot is a name (node.next), not a keyword', async ()
   assert.deepEqual(await page.locator('#code .t-kw').allTextContents(), ['public', 'procedure', 'new', 'endprocedure']);
   await page.ctx.close();
 });
+
+test('watch window: a called function shows its own local variables (child() in the matrix shows column)', async () => {
+  const page = await open('ds=tree&impl=bstmatrix&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['50', '30']);
+  await page.fill('#val', '30');
+  await op(page, 'search');
+  let seen = null;
+  for (let i = 0; i < 40 && await page.locator('#next').isEnabled(); i++) {
+    const blocks = page.locator('#watch .wblock');
+    const last = blocks.nth((await blocks.count()) - 1);
+    if ((await last.locator('h3').textContent()).startsWith('child(')) {
+      const names = await last.locator('.wname').allTextContents();
+      if (names.includes('column') && !(await last.locator('.wval.unset').count())) { seen = names; break; }
+    }
+    await page.click('#next');
+  }
+  assert.deepEqual(seen, ['node', 'go_left', 'column']);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('an exception raised inside a call ends the operation and shows in the watch window', async () => {
+  const page = await open('ds=tree&impl=bstarray&code=on&anim=off&lang=py&style=oop');
+  await buildTree(page, ['1', '2', '3', '4', '5', '6', '7']);    // seven levels: the array has grown to 127
+  await page.fill('#val', '8');
+  await op(page, 'insert');
+  let sawRaiseInGrow = false;
+  while (await page.locator('#next').isEnabled()) {
+    if (await page.evaluate(() => { const l = document.querySelector('#callCode .ln.active'); return l && l.dataset.id; }) === 'raise') sawRaiseInGrow = true;
+    await page.click('#next');
+  }
+  assert.ok(sawRaiseInGrow, 'the raise line in grow() is highlighted');
+  assert.match(await msg(page), /Tree too large/);
+  assert.equal(await page.locator('#msg.err').count(), 1);
+  const raised = page.locator('#watch .wblock.raised');
+  assert.equal(await raised.locator('h3').textContent(), 'Exception raised');
+  assert.equal(await raised.locator('.wval').textContent(), '"Tree too large"');
+  assert.deepEqual(await page.locator('#stack .sframe .sname').allTextContents(), ['Main program'], 'every frame has ended');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});

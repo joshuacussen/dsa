@@ -58,7 +58,7 @@ function* enqueue(S, L, v) {
   prune(S);
   yield { line: 'def', msg: `Call enqueue(${v}). We want to add ${v} at the back of the queue.` };
   yield { line: 'new', msg: `Create a new node holding ${v}, by calling the Node constructor.` };
-  const id = yield* call('new', 'nodeInit', nodeInit(S, L, v), [v]);
+  const id = yield* call('new', 'nodeInit', (CL) => nodeInit(S, CL, v), [v]);
   L.new_node = ref(S, id);
   yield { line: 'new', msg: `The constructor has finished, so new_node now refers to the new node holding ${v}.`, hl: id };
   yield { line: 'if', msg: 'Ask whether the queue is empty, by calling isEmpty().' };

@@ -7,17 +7,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { structures, allImplementations } from '../js/structures/index.js';
 import { listing } from '../js/code-view.js';
+import { call, raise, Raised } from '../js/structures/call.js';
 
 // The array-based implementations have a maximum size, an isFull() and drawn slots; the linked ones do not.
 const arrayImplementations = () => allImplementations().filter(({ impl }) => impl.bounded !== false);
 
+/** Run an operation to the end, as the Runner does (an exception raised by the code ends it with an error). */
 function run(op, S, arg) {
   const L = {};
   const g = op.gen(S, L, arg);
   const steps = [];
   for (;;) {
-    const r = g.next();
-    if (r.done) return { steps, result: r.value };
+    let r;
+    try { r = g.next(); } catch (e) {
+      if (!(e instanceof Raised)) throw e;
+      return { steps, L, result: { msg: e.msg, error: true, raised: e.exception } };
+    }
+    if (r.done) return { steps, L, result: r.value };
     steps.push(r.value);
   }
 }
@@ -889,4 +895,40 @@ test('matrix binary tree: highlighted lines exist in every language and style, a
   const text = (op, lang, style) => listing(mconv.ops[op], lang, style).map((l) => l.text).join('\n');
   assert.match(text('child', 'py', 'oop'), /if self\.matrix\[node\]\[column\] == 1 and \(self\.values\[column\] < self\.values\[node\]\) == go_left:/);
   assert.match(text('insert', 'ocr', 'proc'), /matrix\[current, node\] = 1/);
+});
+
+/* ---------- call frames: their own variables, and exceptions ---------- */
+test('a called function gets its own local variables, which travel with its frame', () => {
+  function* callee(L) { L.x = 1; yield { line: 'a', msg: '' }; L.x = 2; yield { line: 'b', msg: '' }; return { msg: '', ret: L.x }; }
+  function* caller(S, L) { L.mine = 'kept'; const r = yield* call('c', 'f', (CL) => callee(CL)); L.got = r; return { msg: '' }; }
+  const { steps, L } = run({ gen: caller }, {}, undefined);
+  assert.deepEqual(Object.keys(L).sort(), ['got', 'mine'], 'nothing leaks into the caller');
+  assert.equal(L.got, 2);
+  assert.equal(steps[0].frames[0].locals, steps[1].frames[0].locals, 'one object per call');
+  assert.equal(steps[1].frames[0].locals.x, 2);
+});
+
+test('an exception raised in a nested call unwinds every frame and ends the operation', () => {
+  let after = false;
+  function* inner() { yield { line: 'r', msg: 'raise', error: true }; throw raise('Boom', 'It went boom.'); }
+  function* middle() { yield* call('m', 'inner', inner()); after = true; return { msg: '' }; }
+  function* outer(S, L) { yield* call('o', 'middle', middle()); after = true; return { msg: 'finished' }; }
+  const { steps, result } = run({ gen: outer }, {}, undefined);
+  assert.equal(after, false, 'no code after the raise runs, at any level');
+  assert.deepEqual(result, { msg: 'It went boom.', error: true, raised: 'Boom' });
+  assert.equal(steps[steps.length - 1].frames.length, 2, 'the raise step shows both open calls');
+});
+
+test('array tree: grow() keeps its variables to itself, and raising in it ends insert', () => {
+  const aconv2 = structures.tree.implementations.bstarray.conventions.default;
+  const T = aconv2.init();
+  for (const v of ['1', '2', '3', '4', '5']) run(aconv2.ops.insert, T, v);
+  const grown = run(aconv2.ops.insert, T, '6');
+  assert.deepEqual(Object.keys(grown.L), ['index'], 'grow() does not write into insert()');
+  const g = grown.steps.filter((s) => s.frame === 'grow');
+  assert.equal(g[g.length - 1].frames[0].locals.new_size, 63);
+  run(aconv2.ops.insert, T, '7');
+  const refused = run(aconv2.ops.insert, T, '8');
+  assert.equal(refused.result.raised, 'Tree too large');
+  assert.ok(!refused.steps.some((s) => !s.frame && s.line === 'set'), 'insert does not carry on after the raise');
 });

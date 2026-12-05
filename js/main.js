@@ -36,6 +36,7 @@ let curFrame = null, curFrom = null, curArgs = [];   // the innermost open call,
 let curFrames = [];                    // every open call, outermost first: [{ frame, from, args }]   // set while one operation is running another (pop calling isEmpty)
 let curLines = [];                     // the listing shown in the main code panel
 let hasResult = false, resultVal = null;
+let raisedVal = null;                  // the exception an operation ended with, if any
 
 // History, so that the person can step back (and forward again): the operations run since the
 // last reset, each with the state it started from. Any position is recreated by replaying the
@@ -88,10 +89,19 @@ const camel = (k) => k.replace(/_(\w)/g, (x, c) => c.toUpperCase());
 const localName = (k) => (lang() === 'ocr' ? camel(k) : k);
 const attrName = (k) => (lang() === 'ocr' ? camel(k) : style() === 'oop' ? 'self.' + k : k);
 
+/** Key prefix for the innermost open call's variables (a new call, even of the same function, is a new frame). */
+const framePrefix = () => (curFrames.length ? `f${curFrames.length - 1}.${curFrames[curFrames.length - 1].frame}.` : null);
+
 function snapshot() {
   const m = new Map();
   struct.vars(S).forEach(([k, v]) => m.set('a.' + k, formatValue(v, lang())));
   Object.keys(L).forEach((k) => m.set('l.' + k, formatValue(L[k], lang())));
+  const pre = framePrefix();
+  if (pre) {
+    const f = curFrames[curFrames.length - 1];
+    f.args.forEach((a, i) => m.set(pre + 'p.' + i, formatValue(a, lang())));
+    Object.keys(f.locals || {}).forEach((k) => m.set(pre + 'l.' + k, formatValue(f.locals[k], lang())));
+  }
   return m;
 }
 
@@ -121,16 +131,25 @@ function watchBlocks(showCode) {
         (n in L ? row('l.' + n, localName(n), formatValue(L[n], lang())) : { name: localName(n), unset: true }))
     });
     if (inCall) {
+      // the function running now: its parameters, then its own local variables
+      const f = curFrames[curFrames.length - 1];
       const cm = struct.opMeta[curFrame];
       const names = lang() === 'ocr' ? (cm.ocrParams || cm.params || []) : (cm.params || []);
+      const pre = framePrefix();
       blocks.push({
         title: `${cm.name[lang()]}(${names.join(', ')})`,
         active: true,
-        rows: names.map((n, i) => ({ name: n, value: formatValue(curArgs[i], lang()) }))
+        rows: [
+          ...names.map((n, i) => row(pre + 'p.' + i, n, formatValue(curArgs[i], lang()))),
+          ...(cm.locals || []).map((n) => (n in f.locals
+            ? row(pre + 'l.' + n, localName(n), formatValue(f.locals[n], lang()))
+            : { name: localName(n), unset: true }))
+        ]
       });
     }
   }
   if (hasResult) blocks.push({ title: 'Returned', kind: 'returned', rows: [{ name: 'value', value: formatValue(resultVal, lang()) }] });
+  if (raisedVal !== null && showCode) blocks.push({ title: 'Exception raised', kind: 'returned raised', rows: [{ name: 'message', value: `"${raisedVal}"` }] });
   return blocks;
 }
 
@@ -238,7 +257,7 @@ function resetState() {
   runner.stop();
   S = conv().init(size);
   L = {};
-  hasResult = false; resultVal = null;
+  hasResult = false; resultVal = null; raisedVal = null;
   curLine = null; curHl = null; curErr = false; curMsg = '';
   curFrame = null; curFrom = null; curFrames = [];
   intro = true;
@@ -261,7 +280,7 @@ function launch(entry) {
   viewOp = entry.key;
   buildCode();
   S = structuredClone(entry.S0);
-  L = {}; hasResult = false; resultVal = null;
+  L = {}; hasResult = false; resultVal = null; raisedVal = null;
   curHl = null; curErr = false; curLine = null; curFrame = null; curFrom = null; curFrames = []; intro = false;
   lastSnap = snapshot(); changed = new Map();
   runner.start(conv().ops[entry.key].gen(S, L, entry.arg));
@@ -327,7 +346,7 @@ function showInitial() {
   runner.stop();
   at = -1;
   S = structuredClone(tl[0].S0);
-  L = {}; hasResult = false; resultVal = null;
+  L = {}; hasResult = false; resultVal = null; raisedVal = null;
   curLine = null; curHl = null; curErr = false; curMsg = ''; curFrame = null; curFrom = null; curFrames = [];
   intro = true;
   lastSnap = snapshot(); changed = new Map();
@@ -373,6 +392,7 @@ runner.onFinish = (v) => {
   curMsg = v.msg || 'Done.';
   curErr = !!v.error;
   if ('ret' in v) { hasResult = true; resultVal = v.ret; }
+  if (v.raised) raisedVal = v.raised;
   noteChanges();
   if (v.error) shake();
   animNext = true;

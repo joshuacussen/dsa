@@ -123,6 +123,7 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .sfrom { font-size: .85rem; color: var(--muted); }
 .wblock.active { border-color: var(--accent); }
 .wblock.returned { border-color: var(--accent); background: var(--accent-soft); }
+.wblock.raised { border-color: var(--err); background: var(--err-soft); }
 .wblock h3 { font: 600 .75rem system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px 4px; }
 .wrow { display: flex; align-items: baseline; gap: 8px; padding: 1px 4px; border-radius: 5px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--code-size, 1.05rem); }
 .wname { color: var(--muted); margin-right: auto; padding-right: 10px; }
