@@ -133,7 +133,7 @@ function watchBlocks(showCode) {
     if (inCall) {
       // the function running now: its parameters, then its own local variables
       const f = curFrames[curFrames.length - 1];
-      const cm = struct.opMeta[curFrame];
+      const cm = { ...struct.opMeta[curFrame], ...(conv().ops[curFrame] || {}) };   // a convention's own callee (a hash function) has its own locals
       const names = lang() === 'ocr' ? (cm.ocrParams || cm.params || []) : (cm.params || []);
       const pre = framePrefix();
       blocks.push({
@@ -263,6 +263,7 @@ function applyVisibility() {
 function resetState() {
   runner.stop();
   S = conv().init(size);
+  $('#val').maxLength = struct.maxLength ? struct.maxLength(S) : 4;   // a hash table's words or long numbers need more
   L = {};
   hasResult = false; resultVal = null; raisedVal = null;
   curLine = null; curHl = null; curErr = false; curMsg = '';
@@ -306,7 +307,7 @@ function startOp(key) {
     const there = (key !== struct.valueOp || struct.pickExisting) && struct.values ? struct.values(S) : [];
     arg = raw !== '' ? raw
       : there.length ? there[Math.floor(Math.random() * there.length)]
-        : String(Math.floor(Math.random() * 99) + 1);
+        : struct.randomArg ? struct.randomArg(S) : String(Math.floor(Math.random() * 99) + 1);
     if (struct.parseArg) arg = struct.parseArg(arg, S);      // a graph's box takes a vertex's name; the code gets its number
     $('#val').value = '';
   } else if (struct.opMeta[key].rootArg) {

@@ -1,5 +1,5 @@
 /* Hash table with chaining (H446): each slot holds a link to a linked list of nodes (data, next), the keys
-   that hashed to that index. hash_key(key) is key MOD max_size, as for linear probing.
+   that hashed to that index. hash_key is chosen as for linear probing.
 
    Insert builds a node, then makes it the start of its slot's chain or links it after the last node. Search
    walks the chain. Delete unlinks the node: the slot moves on to the next node when it is the first one,
@@ -10,8 +10,7 @@
 
 import { call } from './call.js';
 import { ref, nodeInit, NODE_INIT_OP, NODE_INIT_META, nodeClass } from './linked-shared.js';
-import { same } from './tree-shared.js';
-import { OP_ORDER, HASH_META, HASH_LINES, hashKey, hashed, badKey, refuse } from './hash-probing.js';
+import { OP_ORDER, HASH_META, hashConventions, hashDescriptor, hashed, badKey, refuse, sameKey } from './hash-probing.js';
 import { ChainView } from '../hash-view.js';
 
 const OP_META = {
@@ -65,8 +64,7 @@ const lines = {
     { id: 'move',    ind: 2, py: 'current = current.next',           ocr: 'current = current.next' },
     { id: 'endw',    ind: 1, py: null,                               ocr: 'endwhile' },
     { id: 'retf',    ind: 1, py: 'return False',                     ocr: 'return false' }
-  ],
-  hashKey: HASH_LINES
+  ]
 };
 
 const chain = (S, i) => { const out = []; for (let id = S.table[i]; id !== null; id = S.nodes[id].next) out.push(id); return out; };
@@ -84,7 +82,7 @@ const slot = (i) => ({ slot: i });
 const at = (id) => ({ node: id });
 
 function* insert(S, L, key) {
-  if (badKey(key)) return refuse(key);
+  if (badKey(S, key)) return refuse(S, key);
   start(S);
   yield { line: 'def', msg: `Call insert(${key}).` };
   yield { line: 'new', msg: `Create a new node holding ${key}, by calling the Node constructor.` };
@@ -119,7 +117,7 @@ function* insert(S, L, key) {
 }
 
 function* search(S, L, key) {
-  if (badKey(key)) return refuse(key);
+  if (badKey(S, key)) return refuse(S, key);
   start(S);
   yield { line: 'def', msg: `Call search(${key}).` };
   const i = yield* hashed(S, L, key, slot);
@@ -129,7 +127,7 @@ function* search(S, L, key) {
   for (;;) {
     yield { line: 'while', msg: cur === null ? 'current is empty: the end of the chain.' : 'current points at a node, so look at it.', hl: cur === null ? slot(i) : at(cur) };
     if (cur === null) break;
-    const hit = same(S.nodes[cur].data, key);
+    const hit = sameKey(S, S.nodes[cur].data, key);
     yield { line: 'if', msg: hit ? `This node holds ${key}.` : `This node holds ${S.nodes[cur].data}, not ${key}.`, hl: at(cur) };
     if (hit) {
       yield { line: 'rett', msg: 'Found it. Return True.', hl: at(cur) };
@@ -145,7 +143,7 @@ function* search(S, L, key) {
 }
 
 function* del(S, L, key) {
-  if (badKey(key)) return refuse(key);
+  if (badKey(S, key)) return refuse(S, key);
   start(S);
   yield { line: 'def', msg: `Call delete(${key}).` };
   const i = yield* hashed(S, L, key, slot);
@@ -156,7 +154,7 @@ function* del(S, L, key) {
     return none;
   }
   const h = S.table[i];
-  const atHead = same(S.nodes[h].data, key);
+  const atHead = sameKey(S, S.nodes[h].data, key);
   yield { line: 'ifh', msg: atHead ? `The first node in the chain holds ${key}.` : `The first node holds ${S.nodes[h].data}, not ${key}.`, hl: at(h) };
   if (atHead) {
     yield { line: 'movh', msg: `Point slot ${i} at the next node instead, skipping the one holding ${key}.`, hl: slot(i) };
@@ -172,7 +170,7 @@ function* del(S, L, key) {
     const nx = S.nodes[cur].next;
     yield { line: 'while', msg: nx === null ? 'current is the last node, so there is nothing left to look at.' : 'current has a next node, so look at it.', hl: at(nx ?? cur) };
     if (nx === null) break;
-    const hit = same(S.nodes[nx].data, key);
+    const hit = sameKey(S, S.nodes[nx].data, key);
     yield { line: 'ifn', msg: hit ? `The next node holds ${key}.` : `The next node holds ${S.nodes[nx].data}, not ${key}.`, hl: at(nx) };
     if (hit) {
       yield { line: 'skip', msg: `Link current past the node holding ${key}.`, hl: at(cur) };
@@ -219,12 +217,12 @@ function setup(lang, style, n) {
 }
 
 const op = (k, gen) => ({ ...OP_META[k], lines: lines[k], gen });
-const convention = {
-  id: 'default',
-  init(size) { return { size, table: Array(size).fill(null), nodes: {}, nextId: 1, fresh: null, place: {} }; },
+const conventions = hashConventions((h, hashOp) => ({
+  id: h,
+  init(size) { return { size, hash: h, table: Array(size).fill(null), nodes: {}, nextId: 1, fresh: null, place: {} }; },
   setup,
-  ops: { insert: op('insert', insert), search: op('search', search), delete: op('delete', del), hashKey: op('hashKey', hashKey), nodeInit: NODE_INIT_OP }
-};
+  ops: { insert: op('insert', insert), search: op('search', search), delete: op('delete', del), hashKey: hashOp, nodeInit: NODE_INIT_OP }
+}));
 
 export const hashChaining = {
   id: 'chaining',
@@ -239,8 +237,7 @@ export const hashChaining = {
   opOrder: OP_ORDER,
   opMeta: OP_META,
   values: (S) => { const out = []; for (let i = 0; i < S.size; i++) chain(S, i).forEach((id) => out.push(S.nodes[id].data)); return out; },
-  conventions: { default: convention },
-  convention: () => convention,
+  ...hashDescriptor(conventions),
   createView: (stage) => new ChainView(stage),
   vars: (S) => [['max_size', S.size]]
 };

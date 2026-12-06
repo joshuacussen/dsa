@@ -104,6 +104,7 @@ else anim = { value: read('anim') !== 'off', locked: false };
 
 export const settings = {
   ds: choice('ds', ['stack', 'queue', 'list', 'hash', 'tree', 'graph'], 'stack'),
+  hash: choice('hash', ['mod', 'fold', 'ascii'], 'mod'),
   graph: choice('graph', ['cycle', 'tree', 'parts', 'directed'], 'cycle'),
   top: choice('top', ['last-item', 'next-free'], 'last-item'),
   rear: choice('rear', ['last-item', 'next-free'], 'last-item'),

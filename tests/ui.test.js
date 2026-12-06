@@ -1342,6 +1342,42 @@ test('hash table: chaining links keys that hash to the same slot, and stepping s
   await page.ctx.close();
 });
 
+test('hash table: the hash function is chosen from a select; the ASCII sum takes words and steps through each character', async () => {
+  const page = await open('ds=hash&impl=probing&anim=off');
+  assert.equal(await page.locator('#optionLabel').textContent(), 'Hash function');
+  assert.deepEqual(await page.locator('#option option').allTextContents(), ['Modulo', 'Folding', 'ASCII sum']);
+  await finishOp(page, 'insert', '4');
+  await page.selectOption('#option', 'ascii');
+  const slots = () => page.locator('#stage .hslot').evaluateAll((cs) => cs.map((c) => c.textContent.replace(/^\d/, '')));
+  assert.deepEqual(await slots(), ['', '', '', '', '', ''], 'a new hash function starts an empty table');
+  await finishOp(page, 'insert', 'cat');           // 99 + 97 + 116 = 312, and 312 MOD 6 = 0
+  assert.equal(await msg(page), 'Inserted cat.');
+  assert.deepEqual(await slots(), ['cat', '', '', '', '', '']);
+  await finishOp(page, 'insert', '12');            // a word, so it is allowed: 49 + 50 = 99, 99 MOD 6 = 3
+  assert.equal((await slots())[3], '12');
+  await finishOp(page, 'insert', 'two words');
+  assert.match(await msg(page), /single words/);
+  await op(page, 'insert');                        // an empty box picks a word
+  assert.match(await msg(page), /^Inserted [a-z]+\.$/);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+
+  const p2 = await open('ds=hash&impl=chaining&hash=fold&code=on&anim=off&lang=py&style=oop');
+  assert.equal(await p2.locator('#optionWrap').isHidden(), true, 'a hash function set in the link hides the select');
+  await p2.fill('#val', '1234');
+  await op(p2, 'insert');
+  let sawTotal = false;
+  while (await p2.locator('#next').isEnabled()) {
+    if (/total\s*46/.test(await p2.locator('#watch').innerText())) sawTotal = true;
+    await p2.click('#next');
+  }
+  assert.ok(sawTotal, 'the watch window shows hash_key\'s total (12 + 34)');
+  assert.equal(await msg(p2), 'Inserted 1234.');
+  assert.deepEqual(await nodeTexts(p2), ['1234']);
+  assert.deepEqual(p2.errors, []);
+  await p2.ctx.close();
+});
+
 test('graph: in the navigation; depth-first from a typed vertex, recursively and iteratively, in both implementations', async () => {
   const page = await open('anim=off');
   await page.click('#nav [data-ds="graph"]');

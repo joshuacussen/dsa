@@ -1207,49 +1207,72 @@ test('array linked list is deterministic, and its outcome messages do not mentio
 
 /* ---------- hash tables ---------- */
 const hashImpls = structures.hash.implementations;
-const hashContents = (impl, S) => (impl.id === 'probing' ? S.table.filter((v) => v !== null && v !== '#deleted') : impl.values(S)).map(Number).sort((a, b) => a - b);
+const HASH_FNS = ['mod', 'fold', 'ascii'];
+const hashContents = (impl, S) => (impl.id === 'probing' ? S.table.filter((v) => v !== null && v !== '#deleted') : impl.values(S)).map(String).sort();
+/** A key for test number n, of the kind the hash function takes (words for the ASCII sum). */
+const keyFor = (h, n) => (h === 'ascii' ? ['ab', 'ba', 'cat', 'act', 'dog', 'z', 'owl', 'yak'][n % 8] + (n >= 8 ? n : '') : h === 'fold' ? String(n * 37 + 100 * (n % 3)) : String(n));
+/** The reference hash functions. */
+function refHash(h, key, size) {
+  if (h === 'mod') return Number(key) % size;
+  if (h === 'fold') { let t = 0; for (let x = Number(key); x > 0; x = Math.floor(x / 100)) t += x % 100; return t % size; }
+  return [...key].reduce((t, ch) => t + ch.charCodeAt(0), 0) % size;
+}
 
-test('hash tables match a reference model (a bag of keys); linear probing raises when every slot is taken', () => {
+test('hash tables match a reference model (a bag of keys) with every hash function; linear probing raises when every slot is taken', () => {
   for (const impl of Object.values(hashImpls)) {
-    const c = impl.conventions.default;
-    for (const size of [3, 5, 7]) {
-      const next = rng(size * 7 + impl.id.length);
-      const S = c.init(size);
-      let ref = [];
-      for (let i = 0; i < 300; i++) {
-        const r = next();
-        const k = String(Math.floor(next() * 30));
-        if (r < 0.45) {
-          const { result } = run(c.ops.insert, S, k);
-          if (impl.id === 'probing' && ref.length === size) assert.equal(result.raised, 'Table is full');
-          else { assert.ok(!result.error, result.msg); ref.push(Number(k)); }
-        } else if (r < 0.75) {
-          const at = ref.indexOf(Number(k));
-          assert.equal(run(c.ops.delete, S, k).result.ret, at >= 0, `${impl.id} delete ${k}`);
-          if (at >= 0) ref.splice(at, 1);
-        } else {
-          assert.equal(run(c.ops.search, S, k).result.ret, ref.includes(Number(k)), `${impl.id} search ${k}`);
+    for (const h of HASH_FNS) {
+      const c = impl.conventions[h];
+      for (const size of [3, 5, 7]) {
+        const next = rng(size * 7 + impl.id.length + h.length);
+        const S = c.init(size);
+        let ref = [];
+        for (let i = 0; i < 200; i++) {
+          const r = next();
+          const k = keyFor(h, Math.floor(next() * 30));
+          if (r < 0.45) {
+            const { result } = run(c.ops.insert, S, k);
+            if (impl.id === 'probing' && ref.length === size) assert.equal(result.raised, 'Table is full');
+            else { assert.ok(!result.error, result.msg); ref.push(k); }
+          } else if (r < 0.75) {
+            const at = ref.indexOf(k);
+            assert.equal(run(c.ops.delete, S, k).result.ret, at >= 0, `${impl.id} ${h} delete ${k}`);
+            if (at >= 0) ref.splice(at, 1);
+          } else {
+            assert.equal(run(c.ops.search, S, k).result.ret, ref.includes(k), `${impl.id} ${h} search ${k}`);
+          }
+          assert.deepEqual(hashContents(impl, S), [...ref].sort());
         }
-        assert.deepEqual(hashContents(impl, S), [...ref].sort((a, b) => a - b));
       }
     }
   }
 });
 
-test('hash tables: every operation calls hash_key as a frame, keys land at key MOD max_size, and bad keys are turned away', () => {
+test('hash tables: every operation calls hash_key as a frame, keys land where the hash function says, and bad keys are turned away', () => {
   for (const impl of Object.values(hashImpls)) {
-    const c = impl.conventions.default;
-    const S = c.init(7);
-    const { steps } = run(c.ops.insert, S, '23');
-    assert.ok(steps.some((s) => s.frame === 'hashKey'));
-    if (impl.id === 'probing') assert.equal(S.table[2], '23');
-    else assert.equal(S.nodes[S.table[2]].data, '23');
-    const bad = run(c.ops.insert, c.init(7), 'cat');
-    assert.equal(bad.steps.length, 0);
-    assert.match(bad.result.msg, /whole numbers/);
+    for (const h of HASH_FNS) {
+      const c = impl.conventions[h];
+      for (let n = 0; n < 12; n++) {
+        const k = keyFor(h, n * 7 + 3), S = c.init(7);
+        const { steps, result } = run(c.ops.insert, S, k);
+        const hs = steps.filter((s) => s.frame === 'hashKey');
+        assert.ok(hs.length > 0);
+        assert.equal(result.msg, `Inserted ${k}.`);
+        const at = refHash(h, k, 7);
+        if (impl.id === 'probing') assert.equal(S.table[at], k, `${h} ${k}`);
+        else assert.equal(S.nodes[S.table[at]].data, k, `${h} ${k}`);
+        assert.match(hs[hs.length - 1].msg, new RegExp(`MOD 7 is ${at}\\. Return ${at}\\.$`));
+      }
+      const bad = run(c.ops.insert, c.init(7), h === 'ascii' ? 'two words' : 'cat');
+      assert.equal(bad.steps.length, 0);
+      assert.match(bad.result.msg, h === 'ascii' ? /single words/ : /whole numbers/);
+    }
   }
+  // the hash function's own variables travel with its frame, never in the caller's
+  const fold = run(hashImpls.probing.conventions.fold.ops.insert, hashImpls.probing.conventions.fold.init(7), '123456');
+  const last = fold.steps.filter((s) => s.frame === 'hashKey').pop();
+  assert.deepEqual(last.frames[0].locals, { number: 0, total: 12 + 34 + 56 });
   // linear probing: a collision moves along (wrapping round), and a deleted slot is reused but does not stop a search
-  const c = hashImpls.probing.conventions.default;
+  const c = hashImpls.probing.conventions.mod;
   const S = c.init(5);
   for (const k of ['4', '9', '14']) run(c.ops.insert, S, k);
   assert.deepEqual(S.table, ['9', '14', null, null, '4']);
@@ -1258,27 +1281,35 @@ test('hash tables: every operation calls hash_key as a frame, keys land at key M
   assert.equal(run(c.ops.search, S, '14').result.ret, true, 'the search goes past the DELETED slot');
   run(c.ops.insert, S, '19');
   assert.equal(S.table[0], '19', 'the DELETED slot is used again');
+  // a random key suits the hash function
+  for (const h of HASH_FNS) {
+    const S2 = hashImpls.probing.conventions[h].init(5);
+    for (let i = 0; i < 20; i++) assert.ok(!badKeyOf(S2, hashImpls.probing.randomArg(S2)));
+  }
 });
+const badKeyOf = (S, k) => /not used/.test(run(hashImpls.probing.conventions[S.hash].ops.search, S, k).result.msg);
 
 test('hash tables: highlighted lines exist in every language and style', () => {
   for (const impl of Object.values(hashImpls)) {
-    const c = impl.conventions.default;
-    for (const lang of ['py', 'ocr']) {
-      for (const style of ['oop', 'proc']) {
-        for (const [op, def] of Object.entries(c.ops)) {
-          const ids = new Set(listing(def, lang, style).map((l) => l.id));
-          for (const fill of [0, 2, 5]) {
-            for (const k of ['0', '5', '10', '12']) {
-              const S = c.init(5);
-              for (let i = 0; i < fill; i++) run(c.ops.insert, S, String(i * 5));
-              for (const s of run(def, S, k).steps) {
-                const known = s.frame ? new Set(listing(c.ops[s.frame], lang, style).map((l) => l.id)) : ids;
-                assert.ok(known.has(s.line), `${impl.id} ${op}/${lang}/${style}: no line "${s.line}"`);
+    for (const h of HASH_FNS) {
+      const c = impl.conventions[h];
+      for (const lang of ['py', 'ocr']) {
+        for (const style of ['oop', 'proc']) {
+          for (const [op, def] of Object.entries(c.ops)) {
+            const ids = new Set(listing(def, lang, style).map((l) => l.id));
+            for (const fill of [0, 2, 5]) {
+              for (const n of [0, 5, 10, 12]) {
+                const S = c.init(5);
+                for (let i = 0; i < fill; i++) run(c.ops.insert, S, keyFor(h, i * 5));
+                for (const s of run(def, S, keyFor(h, n)).steps) {
+                  const known = s.frame ? new Set(listing(c.ops[s.frame], lang, style).map((l) => l.id)) : ids;
+                  assert.ok(known.has(s.line), `${impl.id} ${h} ${op}/${lang}/${style}: no line "${s.line}"`);
+                }
               }
             }
           }
+          assert.ok(c.setup(lang, style, 5).length > 0);
         }
-        assert.ok(c.setup(lang, style, 5).length > 0);
       }
     }
   }
@@ -1286,19 +1317,21 @@ test('hash tables: highlighted lines exist in every language and style', () => {
 
 test('hash tables are deterministic, and their outcome messages do not mention the implementation', () => {
   for (const impl of Object.values(hashImpls)) {
-    const c = impl.conventions.default;
-    const next = rng(3);
-    const S = c.init(6);
-    const leaks = /slot|index|hash|chain|node|probe|\bself\b/i;
-    for (let i = 0; i < 200; i++) {
-      const op = ['insert', 'insert', 'delete', 'search'][Math.floor(next() * 4)];
-      const k = String(Math.floor(next() * 20));
-      const copy = structuredClone(S);
-      const first = run(c.ops[op], S, k);
-      const again = run(c.ops[op], copy, k);
-      assert.deepEqual(again.steps, first.steps);
-      assert.deepEqual(copy, S);
-      assert.ok(!leaks.test(first.result.msg) && !/DELETED/.test(first.result.msg), first.result.msg);
+    for (const h of HASH_FNS) {
+      const c = impl.conventions[h];
+      const next = rng(3);
+      const S = c.init(6);
+      const leaks = /slot|index|hash|chain|node|probe|total|ascii|\bself\b/i;
+      for (let i = 0; i < 120; i++) {
+        const op = ['insert', 'insert', 'delete', 'search'][Math.floor(next() * 4)];
+        const k = keyFor(h, Math.floor(next() * 20));
+        const copy = structuredClone(S);
+        const first = run(c.ops[op], S, k);
+        const again = run(c.ops[op], copy, k);
+        assert.deepEqual(again.steps, first.steps);
+        assert.deepEqual(copy, S);
+        assert.ok(!leaks.test(first.result.msg) && !/DELETED/.test(first.result.msg), first.result.msg);
+      }
     }
   }
 });

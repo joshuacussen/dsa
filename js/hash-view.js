@@ -3,8 +3,8 @@
    HashView (linear probing): one row of slots, each with its index above it; a key, nothing, or the DELETED
    marker (hatched) in it. The slot being looked at is highlighted, with "index" marked under it.
 
-   ChainView (chaining): a column of slots, each holding a link (or nothing) to a chain of nodes that runs to the
-   right, drawn like the linked lists. A node being added waits dashed just past the end of its chain; a node
+   ChainView (chaining): the table as an array drawn down the side (one cell per index, touching), each cell holding
+   a link (or nothing) to a chain of nodes that runs to the right, drawn like the linked lists. A node being added waits dashed just past the end of its chain; a node
    just deleted stays faded where it was, with the link that skips it drawn over it, until the next operation.
 
    Same interface as the other views: build(size) and render(S, convention, hl, opts). */
@@ -40,7 +40,8 @@ export class HashView {
   }
 }
 
-const DATA_W = 64, NEXT_W = 36, NODE_W = DATA_W + NEXT_W, H = 40, GAP = 40, ROW = 64, SLOT_W = 52, LBL = 36;
+const DATA_W = 64, NEXT_W = 36, NODE_W = DATA_W + NEXT_W, H = 40, GAP = 40, ROW = 56, SLOT_W = 52, LBL = 36;
+const OFF = (ROW - H) / 2;                    // a node sits in the middle of its array cell's row
 
 export class ChainView {
   constructor(stage) {
@@ -64,11 +65,11 @@ export class ChainView {
       // a node off the chain (waiting to be added, or just deleted) sits at its place in the row
       const loose = Object.entries(S.place || {}).filter(([, p]) => p.slot === i).map(([id, p]) => [Number(id), p.at]);
       const shift = (k) => loose.filter(([, at]) => at <= k).length;
-      chain.forEach((id, k) => pos.set(id, { x: x0 + (k + shift(k)) * step, y: i * ROW }));
-      for (const [id, at] of loose) if (S.nodes[id]) pos.set(id, { x: x0 + at * step, y: i * ROW });
+      chain.forEach((id, k) => pos.set(id, { x: x0 + (k + shift(k)) * step, y: i * ROW + OFF }));
+      for (const [id, at] of loose) if (S.nodes[id]) pos.set(id, { x: x0 + at * step, y: i * ROW + OFF });
       widest = Math.max(widest, chain.length + loose.length);
     }
-    for (const [id, p] of Object.entries(S.place || {})) if (p.slot === null && S.nodes[id]) pos.set(Number(id), { x: x0 + widest * step, y: 0 });
+    for (const [id, p] of Object.entries(S.place || {})) if (p.slot === null && S.nodes[id]) pos.set(Number(id), { x: x0 + widest * step, y: OFF });
 
     const nodes = new Map(), arrows = new Map();
     const hlSlot = hl && typeof hl === 'object' ? hl.slot : undefined, hlNode = hl && typeof hl === 'object' ? hl.node : undefined;
@@ -79,13 +80,16 @@ export class ChainView {
       arrows.set(key, { ...a, el: g.arrow(a.x1, a.y1, a.x2, a.y2, 'ptr') });
     };
 
-    for (let i = 0; i < S.size; i++) {
-      const y = i * ROW;
-      g.text(LBL / 2, y + H / 2, i, 'idx');
-      const sg = g.group('tcell' + (hlSlot === i ? ' hl' : ''));
-      sg.appendChild(g.rect(LBL, y, SLOT_W, H, 'cellbox'));
-      if (S.table[i] === null) sg.appendChild(g.line(LBL + 8, y + H - 8, LBL + SLOT_W - 8, y + 8, 'nullmark'));
-      else { sg.appendChild(g.rect(LBL + SLOT_W / 2 - 4, y + H / 2 - 4, 8, 8, 'dot')); arrowTo('s' + i, LBL + SLOT_W / 2, y + H / 2, S.table[i]); }
+    // the array: one cell per index, touching, with the highlighted cell drawn last so its border shows
+    g.text(LBL + SLOT_W / 2, -14, 'table', 'lbl');
+    const order = [...Array(S.size).keys()].sort((a, b) => (a === hlSlot) - (b === hlSlot));
+    for (const i of order) {
+      const y = i * ROW, mid = y + ROW / 2;
+      g.text(LBL / 2, mid, i, 'idx');
+      const sg = g.group('tcell achain' + (hlSlot === i ? ' hl' : ''));
+      sg.appendChild(g.rect(LBL, y, SLOT_W, ROW, 'cellbox'));
+      if (S.table[i] === null) sg.appendChild(g.line(LBL + 10, mid + 10, LBL + SLOT_W - 10, mid - 10, 'nullmark'));
+      else { sg.appendChild(g.rect(LBL + SLOT_W / 2 - 4, mid - 4, 8, 8, 'dot')); arrowTo('s' + i, LBL + SLOT_W / 2, mid, S.table[i]); }
     }
 
     for (const [id, { x, y }] of pos) {

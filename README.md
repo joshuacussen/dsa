@@ -7,7 +7,7 @@ Currently:
 
 - **Stacks**: array-based (two conventions for `top`: last item or next free slot) and linked list (A Level).
 - **Queues**: linear and circular arrays (two conventions for `rear`), and linked list with `head` and `tail` (A Level).
-- **Hash table** (A Level): whole-number keys hashed with `key MOD max_size`, by linear probing (with a DELETED marker) or by chaining (linked lists of nodes); insert, search and delete, each calling `hash_key` as a step.
+- **Hash table** (A Level): three hash functions to choose from (modulo, folding, or the ASCII sum for word keys), by linear probing (with a DELETED marker) or by chaining (linked lists of nodes); insert, search and delete, each calling `hash_key` as a step.
 - **Graph** (A Level): depth-first traversal from a vertex typed in the box, recursive or iterative (with a stack), on an adjacency list or an adjacency matrix, over four example graphs (one with a cycle, a tree, two parts, a directed graph).
 - **Linked list** (A Level): kept in order, with insert, delete, search and traverse, as node objects or as an array with a free list (parallel `data` and `pointer` arrays, `start` and `free`, as OCR sets it out).
 - **Binary search tree**, in three implementations: node objects, an array (children at 2i+1 and 2i+2) and an
@@ -36,7 +36,8 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | Option | Effect |
 |---|---|
 | `?ds=stack`, `?ds=queue`, `?ds=list`, `?ds=hash`, `?ds=tree` or `?ds=graph` | Which structure to show (hides the navigation) |
-| `?impl=array` or `?impl=linked` (stack); `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue); `?impl=bst` (node objects), `?impl=bstarray` (array) or `?impl=bstmatrix` (adjacency matrix) for the binary search tree; `?ds=list&impl=linked` or `?ds=list&impl=array` (free list) for the linked list; `?impl=probing` or `?impl=chaining` for the hash table; `?impl=adjlist` or `?impl=adjmatrix` for the graph | Which implementation (hides the selector). Alone, it also picks the structure (`linked` alone means the stack) |
+| `?impl=array` or `?impl=linked` (stack); `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue); `?impl=bst` (node objects), `?impl=bstarray` (array) or `?impl=bstmatrix` (adjacency matrix) for the binary search tree; `?ds=list&impl=linked` or `?ds=list&impl=array` (free list) for the linked list; `?impl=probing` or `?impl=chaining` for the hash table; `?impl=adjlist` or `?impl=adjmatrix` for the graph |
+| `?hash=mod`, `?hash=fold` or `?hash=ascii` | The hash table's hash function (hides the selector) | Which implementation (hides the selector). Alone, it also picks the structure (`linked` alone means the stack) |
 | `?trav=recursive` or `?trav=iterative` | Trees: whether the traversals are written recursively or with a loop and a stack (hides the switch) |
 | `?top=last-item` or `?top=next-free` | Which convention the stack's `top` uses |
 | `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |
