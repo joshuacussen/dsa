@@ -1112,3 +1112,89 @@ test('linked list is deterministic, and its outcome messages do not mention the 
     assert.ok(!leaks.test(first.result.msg), first.result.msg);
   }
 });
+
+/* ---------- linked list in an array, with a free list ---------- */
+const alist = structures.list.implementations.array;
+const aconvL = alist.conventions.default;
+const achain = (S, from) => { const out = []; for (let i = from; i !== -1; i = S.pointer[i]) { out.push(i); assert.ok(out.length <= S.size, 'no loops'); } return out; };
+
+test('array linked list matches a reference model, and every slot is on exactly one of the list and the free list', () => {
+  for (const size of [3, 6, 8]) {
+    const next = rng(size * 13);
+    const S = aconvL.init(size);
+    assert.deepEqual(achain(S, S.free), [...Array(size).keys()], 'at first every slot is free, in order');
+    let ref = [];
+    for (let i = 0; i < 300; i++) {
+      const r = next();
+      const v = String(Math.floor(next() * 20) + 1);
+      if (r < 0.45) {
+        const { result } = run(aconvL.ops.insert, S, v);
+        if (ref.length === size) assert.equal(result.raised, 'List is full');
+        else { ref.push(Number(v)); ref.sort((a, b) => a - b); }
+      } else if (r < 0.75) {
+        const k = ref.indexOf(Number(v));
+        assert.equal(run(aconvL.ops.delete, S, v).result.ret, k >= 0);
+        if (k >= 0) ref.splice(k, 1);
+      } else if (r < 0.9) {
+        assert.equal(run(aconvL.ops.search, S, v).result.ret, ref.includes(Number(v)));
+      } else {
+        assert.equal(run(aconvL.ops.traverse, S).result.msg, ref.length ? `Output: ${ref.join(', ')}` : 'The list is empty, so there is nothing to output.');
+      }
+      const list = achain(S, S.start), free = achain(S, S.free);
+      assert.deepEqual(list.map((j) => Number(S.data[j])), ref);
+      assert.deepEqual([...list, ...free].sort((a, b) => a - b), [...Array(size).keys()], 'the two lists share out the slots');
+    }
+  }
+});
+
+test('array linked list: a deleted slot goes to the front of the free list and is the next one used; full raises', () => {
+  const S = aconvL.init(3);
+  for (const v of ['10', '20', '30']) run(aconvL.ops.insert, S, v);
+  assert.equal(S.free, -1);
+  const { result, steps } = run(aconvL.ops.insert, S, '40');
+  assert.equal(result.raised, 'List is full');
+  assert.equal(steps[steps.length - 1].line, 'raise');
+  const slot = S.start;                         // 10 is in slot 0
+  run(aconvL.ops.delete, S, '10');
+  assert.equal(S.free, slot);
+  assert.equal(S.data[slot], '10', 'the old value is left in place');
+  run(aconvL.ops.insert, S, '5');
+  assert.equal(S.start, slot, 'the freed slot is reused');
+});
+
+test('array linked list: highlighted lines exist in every language and style; the setup builds the free list', () => {
+  for (const lang of ['py', 'ocr']) {
+    for (const style of ['oop', 'proc']) {
+      for (const [op, def] of Object.entries(aconvL.ops)) {
+        const ids = new Set(listing(def, lang, style).map((l) => l.id));
+        for (const fill of [0, 1, 4, 6]) {
+          for (const v of ['0', '15', '99', '20']) {
+            const S = aconvL.init(6);
+            for (let i = 0; i < fill; i++) run(aconvL.ops.insert, S, String(i * 10));
+            for (const s of run(def, S, v).steps) assert.ok(ids.has(s.line), `${op}/${lang}/${style}: no line "${s.line}"`);
+          }
+        }
+      }
+      const setup = aconvL.setup(lang, style, 6).map((l) => l.text).join('\n');
+      assert.match(setup, lang === 'py' ? /free = 0/ : /free = 0/);
+    }
+  }
+  assert.ok(aconvL.setup('py', 'proc', 4).some((l) => l.text === 'pointer = [1, 2, 3, -1]'));
+  assert.match(listing(aconvL.ops.delete, 'py', 'proc').map((l) => l.text).join('\n'), /global start, free/);
+});
+
+test('array linked list is deterministic, and its outcome messages do not mention the implementation', () => {
+  const next = rng(9);
+  const S = aconvL.init(5);
+  const leaks = /pointer|start|free|index|slot|current|\bself\b/i;
+  for (let i = 0; i < 200; i++) {
+    const op = ['insert', 'insert', 'delete', 'search', 'traverse'][Math.floor(next() * 5)];
+    const arg = op === 'traverse' ? undefined : String(Math.floor(next() * 20));
+    const copy = structuredClone(S);
+    const first = run(aconvL.ops[op], S, arg);
+    const again = run(aconvL.ops[op], copy, arg);
+    assert.deepEqual(again.steps, first.steps);
+    assert.deepEqual(copy, S);
+    assert.ok(!leaks.test(first.result.msg), first.result.msg);
+  }
+});

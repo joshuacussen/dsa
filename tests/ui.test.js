@@ -1250,6 +1250,46 @@ test('linked list: stepping an insert shows the new node waiting below, then lin
   await page.ctx.close();
 });
 
+test('linked list in an array: the implementation selector offers it; the arrays and both lists are drawn, and full raises', async () => {
+  const page = await open('ds=list');
+  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['Node objects', 'Array (free list)']);
+  await page.selectOption('#impl', 'array');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Linked list (array with a free list)');
+  assert.equal(await page.locator('#sizeWrap').isVisible(), true, 'it has a size');
+  await page.selectOption('#size', '3');
+  for (const v of ['30', '10', '20']) await finishOp(page, 'insert', v);
+  await finishOp(page, 'insert', '40');
+  assert.match(await msg(page), /List is full/);
+  await finishOp(page, 'delete', '10');
+  await finishOp(page, 'traverse');
+  assert.equal(await msg(page), 'Output: 20, 30');
+  // the data row of the table: slot 1 held 10 and still does (faded), as it is now free
+  const data = await page.locator('#stage .treedata .tcell').evaluateAll((cs) => cs.map((c) => [c.classList.contains('empty'), c.querySelector('.val:not(.idx)')?.textContent ?? '']));
+  assert.deepEqual(data.map(([free]) => free), [false, true, false]);
+  assert.equal(await page.locator('#stage .treedata .val.stale').count(), 1);
+  assert.equal(await page.locator('#stage .node.freeslot').count(), 1, 'one slot on the free list');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('linked list in an array: stepping an insert takes the free slot, and start and free are watched', async () => {
+  const page = await open('ds=list&impl=array&code=on&anim=off&lang=ocr');
+  await finishOp(page, 'insert', '10');
+  await page.fill('#val', '20');
+  await op(page, 'insert');
+  const seen = new Set();
+  while (await page.locator('#next').isEnabled()) {
+    seen.add((await page.locator('.ln.active').innerText()).replace(/^\d+\s*/, ''));
+    await page.click('#next');
+  }
+  for (const l of ['newIndex = free', 'free = pointer[newIndex]', 'data[newIndex] = value', 'pointer[current] = newIndex']) assert.ok(seen.has(l), l);
+  const w = await page.locator('#watch').innerText();
+  assert.match(w, /start\s*0/);
+  assert.match(w, /free\s*2/);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
 test('binary tree: the navigation offers it, and it starts empty with its operations', async () => {
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');

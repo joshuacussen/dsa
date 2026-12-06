@@ -100,7 +100,7 @@ projected in lessons and on students' laptops/Chromebooks (1366×768 is the size
 ## Next steps (Joshua's wishes)
 
 1. Still to build for queues: linear **shuffle-down** (front fixed at 0, dequeue loops to move items left).
-   Still to build for the linked list: the array-based version with a free list (A Level). Then hash table and graph (H446). Possible extra circular variants (spare slot,
+   Then hash table and graph (H446). Possible extra circular variants (spare slot,
    or front + length with no rear) only if wanted; he teaches the length attribute (see below).
    Linked lists are A Level only.
 2. The December 2026 design review's items are all done (per-frame locals, exceptions, the Recursive/Iterative
@@ -113,7 +113,9 @@ projected in lessons and on students' laptops/Chromebooks (1366×768 is the size
 
 ## Linked stack, queue and list notes
 
-**Linked list** (`structures/linked-list.js`, structure `list`, implementation `linked`, label "Node objects"; A Level): insert keeps the list in order (`if head is None or value < head.data:` link in front, else walk `current` while `current.next.data < value`, then `new_node.next = current.next; current.next = new_node`); delete (a function, True/False) moves head or links `current.next` past the node; search walks `current` (True/False); traverse prints into the Output area (`LinkedView` with `{ output: true }`, `S.output`). `S.place` is a drawing aid: where a node off the list sits on the second row, as a position along it (a new node follows `current` under the gap it will fill; a deleted one stays under its old place, still pointing on). All linked views have a minimum scale of 0.8 and scroll sideways (`.hscroll`), keeping the highlighted node in view. Still to build: the array version with a free list.
+**Linked list** (`structures/linked-list.js`, structure `list`, implementation `linked`, label "Node objects"; A Level): insert keeps the list in order (`if head is None or value < head.data:` link in front, else walk `current` while `current.next.data < value`, then `new_node.next = current.next; current.next = new_node`); delete (a function, True/False) moves head or links `current.next` past the node; search walks `current` (True/False); traverse prints into the Output area (`LinkedView` with `{ output: true }`, `S.output`). `S.place` is a drawing aid: where a node off the list sits on the second row, as a position along it (a new node follows `current` under the gap it will fill; a deleted one stays under its old place, still pointing on). All linked views have a minimum scale of 0.8 and scroll sideways (`.hscroll`), keeping the highlighted node in view. 
+
+**Array with a free list** (`structures/linked-list-array.js`, implementation `array`, label "Array (free list)"; as OCR sets it out): parallel arrays `data` and `pointer` (named after OCR's Pointer column), -1 for null, `start` and `free`; the Size selector sets the array size, and every slot starts on the free list in order. Insert raises "List is full" when `free == -1`, takes the slot at `free`, then links it in order (the same walk as the node version); delete unlinks the slot into `removed`, then pushes it onto the front of the free list; the old value stays in `data` (drawn faded). `bounded: false` only keeps it out of the generic stack/queue tests. Drawn by `ArrayListView` (`array-list-view.js`): three rows of boxes (the list from `start`, a slot between lists at `S.place`, the free list from `free`), each with its index and its pointer as a number, and under a rule the two arrays as a table (fixed size, room for 8 columns) with `start` and `free` marked under their columns.
 
 `main.js` `launch()` puts the argument into the first parameter (`L[params[0]]`) before the operation starts, so `value` shows in the watch window from the first step (traversals with `rootArg` set their own).
 

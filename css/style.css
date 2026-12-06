@@ -231,5 +231,9 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .svgstage .tcell:not(.empty) .cellbox { fill: var(--accent-soft); stroke: var(--accent); }
 .svgstage .tcell.hl .cellbox { fill: var(--hl); }
 .svgstage .idx { fill: var(--muted); font-size: 14px; }
+/* linked list in an array: free slots, and data left over in them */
+.svgstage .val.stale { opacity: .4; }
+.svgstage .node.freeslot .cell.data { fill: var(--panel); }
+.svgstage .rowlbl { text-anchor: end; }
 
 .steprow #speed { width: 90px; }

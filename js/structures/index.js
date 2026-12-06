@@ -10,6 +10,7 @@ import { queue } from './queue.js';
 import { linearQueue } from './linear-queue.js';
 import { linkedQueue } from './linked-queue.js';
 import { linkedList } from './linked-list.js';
+import { linkedListArray } from './linked-list-array.js';
 import { binaryTree } from './binary-tree.js';
 import { binaryTreeArray } from './binary-tree-array.js';
 import { binaryTreeMatrix } from './binary-tree-matrix.js';
@@ -17,7 +18,7 @@ import { binaryTreeMatrix } from './binary-tree-matrix.js';
 export const structures = {
   stack: { id: 'stack', nav: 'Stack', defaultImpl: 'array', implementations: { array: stack, linked: linkedStack } },
   queue: { id: 'queue', nav: 'Queue', defaultImpl: 'linear', implementations: { linear: linearQueue, circular: queue, linked: linkedQueue } },
-  list: { id: 'list', nav: 'Linked list', defaultImpl: 'linked', implementations: { linked: linkedList } },
+  list: { id: 'list', nav: 'Linked list', defaultImpl: 'linked', implementations: { linked: linkedList, array: linkedListArray } },
   tree: { id: 'tree', nav: 'Binary tree', defaultImpl: 'bst', implementations: { bst: binaryTree, bstarray: binaryTreeArray, bstmatrix: binaryTreeMatrix } }
 };
 export const STRUCTURE_IDS = Object.keys(structures);

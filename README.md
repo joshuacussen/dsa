@@ -7,7 +7,7 @@ Currently:
 
 - **Stacks**: array-based (two conventions for `top`: last item or next free slot) and linked list (A Level).
 - **Queues**: linear and circular arrays (two conventions for `rear`), and linked list with `head` and `tail` (A Level).
-- **Linked list** (A Level): node objects kept in order, with insert, delete, search and traverse.
+- **Linked list** (A Level): kept in order, with insert, delete, search and traverse, as node objects or as an array with a free list (parallel `data` and `pointer` arrays, `start` and `free`, as OCR sets it out).
 - **Binary search tree**, in three implementations: node objects, an array (children at 2i+1 and 2i+2) and an
   adjacency matrix. Insert, search, delete, and pre-, in- and post-order traversals written either recursively or
   iteratively (with a stack), with the recursion shown as a call stack, and a breadth-first traversal with a queue.
@@ -34,7 +34,7 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | Option | Effect |
 |---|---|
 | `?ds=stack`, `?ds=queue`, `?ds=list` or `?ds=tree` | Which structure to show (hides the navigation) |
-| `?impl=array` or `?impl=linked` (stack); `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue); `?impl=bst` (node objects), `?impl=bstarray` (array) or `?impl=bstmatrix` (adjacency matrix) for the binary search tree | Which implementation (hides the selector). Alone, it also picks the structure (`linked` alone means the stack) |
+| `?impl=array` or `?impl=linked` (stack); `?impl=linear`, `?impl=circular` or `?ds=queue&impl=linked` (queue); `?impl=bst` (node objects), `?impl=bstarray` (array) or `?impl=bstmatrix` (adjacency matrix) for the binary search tree; `?ds=list&impl=linked` or `?ds=list&impl=array` (free list) for the linked list | Which implementation (hides the selector). Alone, it also picks the structure (`linked` alone means the stack) |
 | `?trav=recursive` or `?trav=iterative` | Trees: whether the traversals are written recursively or with a loop and a stack (hides the switch) |
 | `?top=last-item` or `?top=next-free` | Which convention the stack's `top` uses |
 | `?rear=last-item` or `?rear=next-free` | Which convention the queue's `rear` uses |

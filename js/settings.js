@@ -1,7 +1,7 @@
 /* Settings come from the URL (which locks them) or from localStorage (which remembers them).
 
    ?ds=stack | queue | list | tree which data structure to show (hides the navigation)
-   ?impl=array | linked | linear | circular | bst | bstarray | bstmatrix
+   ?impl=array | linked | linear | circular | bst | bstarray | bstmatrix (with ?ds=list: linked | array)
                                   which implementation of it (hides the selector); see README.md
    ?trav=recursive | iterative    trees: which way the traversals are written (hides the switch)
    ?top=last-item | next-free     which convention the stack's top pointer uses
