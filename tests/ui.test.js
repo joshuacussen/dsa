@@ -1298,6 +1298,50 @@ test('linked list in an array: stepping an insert takes the free slot, and start
   await page.ctx.close();
 });
 
+test('hash table: in the navigation; linear probing moves along on a collision, marks deletions, and fills up', async () => {
+  const page = await open('');
+  await page.click('#nav [data-ds="hash"]');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Hash table (linear probing)');
+  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['Linear probing', 'Chaining']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Insert', 'Search', 'Delete']);
+  await page.selectOption('#size', '3');
+  for (const k of ['4', '7']) await finishOp(page, 'insert', k);      // both hash to 1
+  const slots = () => page.locator('#stage .hslot').evaluateAll((cs) => cs.map((c) => c.textContent.replace(/^\d/, '')));
+  assert.deepEqual(await slots(), ['', '4', '7']);
+  await finishOp(page, 'delete', '4');
+  assert.equal(await msg(page), 'Deleted 4.');
+  assert.deepEqual(await slots(), ['', 'DELETED', '7']);
+  await finishOp(page, 'search', '7');
+  assert.equal(await msg(page), '7 is in the table.');
+  for (const k of ['1', '2', '3']) await finishOp(page, 'insert', k);
+  assert.match(await msg(page), /Table is full/);
+  await finishOp(page, 'insert', 'cat');
+  assert.match(await msg(page), /whole numbers/);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('hash table: chaining links keys that hash to the same slot, and stepping shows hash_key as a call', async () => {
+  const page = await open('ds=hash&impl=chaining&code=on&anim=off&lang=py&style=oop');
+  await page.selectOption('#size', '5');
+  for (const k of ['3', '8', '13']) await finishOp(page, 'insert', k);
+  assert.deepEqual(await nodeTexts(page), ['3', '8', '13']);
+  await page.fill('#val', '18');
+  await op(page, 'insert');
+  let sawCall = false;
+  while (await page.locator('#next').isEnabled()) {
+    if ((await page.locator('#stackCard').innerText()).includes('hash_key(18)')) sawCall = true;
+    await page.click('#next');
+  }
+  assert.ok(sawCall, 'hash_key is a frame on the call stack');
+  assert.deepEqual(await nodeTexts(page), ['3', '8', '13', '18']);
+  await finishOp(page, 'delete', '8');
+  assert.equal(await msg(page), 'Deleted 8.');
+  assert.deepEqual(await nodeTexts(page), ['3', '13', '18']);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
 test('binary tree: the navigation offers it, and it starts empty with its operations', async () => {
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');

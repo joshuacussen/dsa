@@ -1,7 +1,7 @@
 /* Settings come from the URL (which locks them) or from localStorage (which remembers them).
 
-   ?ds=stack | queue | list | tree which data structure to show (hides the navigation)
-   ?impl=array | linked | linear | circular | bst | bstarray | bstmatrix (with ?ds=list: linked | array)
+   ?ds=stack | queue | list | hash | tree which data structure to show (hides the navigation)
+   ?impl=array | linked | linear | circular | bst | bstarray | bstmatrix probing | chaining (with ?ds=list: linked | array)
                                   which implementation of it (hides the selector); see README.md
    ?trav=recursive | iterative    trees: which way the traversals are written (hides the switch)
    ?top=last-item | next-free     which convention the stack's top pointer uses
@@ -103,7 +103,7 @@ else if (animParam === 'on') anim = { value: true, locked: true };
 else anim = { value: read('anim') !== 'off', locked: false };
 
 export const settings = {
-  ds: choice('ds', ['stack', 'queue', 'list', 'tree'], 'stack'),
+  ds: choice('ds', ['stack', 'queue', 'list', 'hash', 'tree'], 'stack'),
   top: choice('top', ['last-item', 'next-free'], 'last-item'),
   rear: choice('rear', ['last-item', 'next-free'], 'last-item'),
   empty: choice('empty', ['keep', 'reset'], 'keep'),

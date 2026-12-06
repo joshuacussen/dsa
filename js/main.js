@@ -299,7 +299,7 @@ function launch(entry) {
 function startOp(key) {
   if (runner.running) return;
   let arg;
-  if ((struct.opMeta[key].params || []).includes('value')) {
+  if ((struct.opMeta[key].params || []).length && !struct.opMeta[key].rootArg) {      // value, key: the box
     const raw = $('#val').value.trim();
     // An empty box means "pick for me": something new to add, or something that is there to find or remove.
     // (It is picked now, before the operation starts, so that stepping back replays the same value.)
