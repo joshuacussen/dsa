@@ -303,10 +303,11 @@ function startOp(key) {
     const raw = $('#val').value.trim();
     // An empty box means "pick for me": something new to add, or something that is there to find or remove.
     // (It is picked now, before the operation starts, so that stepping back replays the same value.)
-    const there = key !== struct.valueOp && struct.values ? struct.values(S) : [];
+    const there = (key !== struct.valueOp || struct.pickExisting) && struct.values ? struct.values(S) : [];
     arg = raw !== '' ? raw
       : there.length ? there[Math.floor(Math.random() * there.length)]
         : String(Math.floor(Math.random() * 99) + 1);
+    if (struct.parseArg) arg = struct.parseArg(arg, S);      // a graph's box takes a vertex's name; the code gets its number
     $('#val').value = '';
   } else if (struct.opMeta[key].rootArg) {
     arg = struct.rootArg.start(S);          // a traversal is called with the root (a node, an index or a node number)
@@ -424,7 +425,10 @@ $('#over').addEventListener('click', stepOver);
 $('#back').addEventListener('click', stepBack);
 $('#skip').addEventListener('click', () => runner.runAll());
 $('#reset').addEventListener('click', resetState);
-$('#val').addEventListener('keydown', (e) => { if (e.key === 'Enter') startOp(struct.valueOp); });
+$('#val').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  startOp(visibleOps().includes(struct.valueOp) ? struct.valueOp : counterpart(struct.valueOp));
+});
 
 $$('[data-mode]').forEach((b) => b.addEventListener('click', () => {
   setMode(b.dataset.mode);

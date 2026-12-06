@@ -1302,3 +1302,90 @@ test('hash tables are deterministic, and their outcome messages do not mention t
     }
   }
 });
+
+/* ---------- graph: depth-first ---------- */
+const graphImpls = structures.graph.implementations;
+
+/** Reference depth-first orders, from the graph's neighbour lists. */
+function refDfs(S, start, iterative) {
+  const seen = S.names.map(() => false), out = [];
+  if (!iterative) {
+    const go = (v) => { seen[v] = true; out.push(S.names[v]); for (const w of S.adj[v]) if (!seen[w]) go(w); };
+    go(start);
+  } else {
+    const st = [start];
+    while (st.length) {
+      const v = st.pop();
+      if (seen[v]) continue;
+      seen[v] = true; out.push(S.names[v]);
+      for (const w of S.adj[v]) if (!seen[w]) st.push(w);
+    }
+  }
+  return out;
+}
+
+test('graph: depth-first visits match a reference, both ways, in every example graph and from every start', () => {
+  for (const impl of Object.values(graphImpls)) {
+    for (const [gk, c] of Object.entries(impl.conventions)) {
+      const names = c.init().names;
+      for (let start = 0; start < names.length; start++) {
+        for (const [key, iter] of [['depthFirst', false], ['depthFirstIter', true]]) {
+          const S = c.init();
+          const { result, steps } = run(c.ops[key], S, start);
+          assert.equal(result.msg, 'Depth-first traversal finished.');
+          assert.deepEqual(S.output, refDfs(S, start, iter), `${impl.id} ${gk} ${key} from ${names[start]}`);
+          if (!iter) assert.ok(steps.some((s) => s.frames && s.frames.length > 1) || S.output.length === 1, 'the recursion nests call frames');
+          else assert.ok(steps.every((s) => !s.frames || s.frames.length === 0 || !s.frames.some((f) => f.frame === 'dfs')), 'no dfs frames');
+        }
+      }
+    }
+  }
+  // the graph in two parts: starting in one part never reaches the other
+  const S = graphImpls.adjlist.conventions.parts.init();
+  run(graphImpls.adjlist.conventions.parts.ops.depthFirst, S, 0);
+  assert.deepEqual(S.output, ['A', 'B', 'C']);
+});
+
+test('graph: the box takes a vertex name; anything else is turned away before the code runs', () => {
+  const impl = graphImpls.adjlist, c = impl.conventions.cycle, S = c.init();
+  assert.equal(impl.parseArg('c', S), 2);
+  assert.equal(impl.parseArg(' E ', S), 4);
+  const { steps, result } = run(c.ops.depthFirst, S, impl.parseArg('Z', S));
+  assert.equal(steps.length, 0);
+  assert.match(result.msg, /no vertex Z/);
+});
+
+test('graph: highlighted lines exist in every language and style; the setup holds the graph', () => {
+  for (const impl of Object.values(graphImpls)) {
+    for (const c of Object.values(impl.conventions)) {
+      for (const lang of ['py', 'ocr']) {
+        for (const style of ['oop', 'proc']) {
+          for (const key of ['depthFirst', 'depthFirstIter']) {
+            const ids = new Set(listing(c.ops[key], lang, style).map((l) => l.id));
+            const dfsIds = new Set(listing(c.ops.dfs, lang, style).map((l) => l.id));
+            for (const s of run(c.ops[key], c.init(), 0).steps) {
+              assert.ok((s.frame ? dfsIds : ids).has(s.line), `${impl.id} ${key}/${lang}/${style}: no line "${s.line}"`);
+            }
+          }
+          for (const trav of ['rec', 'iter']) {
+            const text = c.setup(lang, style, 6, { trav }).map((l) => l.text).join('\n');
+            assert.match(text, impl.id === 'adjlist' ? /graph = \[\[/ : /matrix/);
+            assert.equal(/class Stack/.test(text), trav === 'iter');
+          }
+        }
+      }
+    }
+  }
+});
+
+test('graph traversals are deterministic and their outcome messages do not mention the implementation', () => {
+  for (const impl of Object.values(graphImpls)) {
+    const c = impl.conventions.directed;
+    for (const key of ['depthFirst', 'depthFirstIter']) {
+      const S = c.init(), copy = c.init();
+      const a = run(c.ops[key], S, 1), b = run(c.ops[key], copy, 1);
+      assert.deepEqual(a.steps, b.steps);
+      assert.ok(!/stack|visited|dfs|matrix|neighbour|\bself\b/i.test(a.result.msg));
+    }
+  }
+});

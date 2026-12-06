@@ -70,5 +70,6 @@ export function formatValue(v, lang) {
   if (v === null) return lang === 'py' ? 'None' : 'null';
   if (v === true) return lang === 'py' ? 'True' : 'true';
   if (v === false) return lang === 'py' ? 'False' : 'false';
+  if (Array.isArray(v)) return `[${v.map((x) => formatValue(x, lang)).join(', ')}]`;
   return String(v);
 }

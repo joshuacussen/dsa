@@ -237,6 +237,12 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .svgstage .rowlbl { text-anchor: end; }
 /* hash table: a slot marked DELETED */
 .svgstage .hslot.deleted .cellbox { fill: var(--panel); stroke-dasharray: 5 3; }
+/* graph: visited vertices filled in, and the edge being followed */
+.svgstage .gnode.visited .tcircle { fill: var(--accent); }
+.svgstage .gnode.visited .val { fill: #fff; }
+.svgstage .gnode.hl .tcircle { fill: var(--hl); }
+.svgstage .gnode.hl .val { fill: var(--text); }
+.svgstage .edge.ehl { stroke: var(--num); stroke-width: 4; }
 .svgstage .delmark { fill: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
 
 .steprow #speed { width: 90px; }

@@ -153,6 +153,10 @@ is loaded from `node_modules` or the global install. Add a case for each new str
 - A step's highlighted line is the one *about to* run; state shown with it is the state before it runs.
 - After a pop, the old value stays in the array and is drawn faded ("ghost"), deliberately.
 
+## Graph notes
+
+Structure `graph` (`structures/graph.js`, `graph-view.js`), implementations `adjlist` ("Adjacency list") and `adjmatrix` ("Adjacency matrix"). Four fixed example graphs (`GRAPHS`: `cycle`, `tree`, `parts`, `directed`) picked with the descriptor `options` select (`?graph=`), one convention per graph. Depth-first only so far: `depthFirst` (a `dfs(node)` call frame per vertex, `visited` reset first) and `depthFirstIter` (a `Stack`), switched by the Recursive/Iterative switch. Neighbours are visited in index order. The box takes a vertex name: descriptors may give `parseArg(raw, S)` (letter to index) and `pickExisting` (an empty box picks a vertex). `formatValue` shows arrays as `[True, False]`. Visited vertices are filled; the list or matrix sits in a `.treedata` area underneath with the part being read highlighted.
+
 ## Binary tree notes
 
 Three implementations of a binary search tree, chosen with the Implementation selector (`?impl=`):

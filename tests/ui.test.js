@@ -1342,6 +1342,39 @@ test('hash table: chaining links keys that hash to the same slot, and stepping s
   await page.ctx.close();
 });
 
+test('graph: in the navigation; depth-first from a typed vertex, recursively and iteratively, in both implementations', async () => {
+  const page = await open('anim=off');
+  await page.click('#nav [data-ds="graph"]');
+  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['Adjacency list', 'Adjacency matrix']);
+  assert.equal(await page.locator('#option option').count(), 4);
+  await finishOp(page, 'depthFirst', 'a');
+  assert.equal(await told(page), 'Depth-first: A, B, D, C, F, E');
+  assert.equal(await page.locator('#stage .gnode.visited').count(), 6);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+
+  const p2 = await open('ds=graph&impl=adjmatrix&code=on&anim=off&lang=py&style=oop');
+  await p2.fill('#val', 'A');
+  await op(p2, 'depthFirst');
+  let deepest = 0;
+  while (await p2.locator('#next').isEnabled()) {
+    deepest = Math.max(deepest, (await frames(p2)).filter((f) => f.startsWith('dfs(')).length);
+    await p2.click('#next');
+  }
+  assert.ok(deepest >= 3, 'the recursion shows as nested dfs frames');
+  assert.equal(await told(p2), 'Depth-first: A, B, D, C, F, E');
+  assert.deepEqual(p2.errors, []);
+  await p2.ctx.close();
+
+  const p3 = await open('ds=graph&trav=iterative&anim=off');
+  await finishOp(p3, 'depthFirstIter', 'A');
+  assert.equal(await told(p3), 'Depth-first: A, C, D, F, E, B');
+  await finishOp(p3, 'depthFirstIter', 'Q');
+  assert.match(await msg(p3), /no vertex Q/);
+  assert.deepEqual(p3.errors, []);
+  await p3.ctx.close();
+});
+
 test('binary tree: the navigation offers it, and it starts empty with its operations', async () => {
   const page = await open('code=on');
   await page.click('#nav [data-ds="tree"]');
