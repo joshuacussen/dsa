@@ -220,7 +220,7 @@ function* traverse(S, L) {
     cur = nx;
     L.current = ref(S, cur);
   }
-  return { msg: S.output.length ? `Output: ${S.output.join(', ')}` : 'The list is empty, so there is nothing to output.' };
+  return { msg: S.output.length ? 'Traversal finished.' : 'The list is empty, so there is nothing to output.' };
 }
 
 function setup(lang, style) {

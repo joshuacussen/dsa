@@ -29,6 +29,12 @@ function run(op, S, arg) {
 }
 
 // A tiny seeded random generator so failures are reproducible.
+/** A finished traversal as "In-order: 1, 2, 3" (its message names it; the values are in S.output). */
+const told = (result, S) => {
+  const t = result.msg.match(/^(.*?) ?[Tt]raversal finished\.$/);
+  return t ? `${t[1] || 'Output'}: ${S.output.join(', ')}` : result.msg;
+};
+
 function rng(seed) {
   return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 }
@@ -575,7 +581,7 @@ test('binary tree matches a reference model: insert, search and the three traver
         const [key, kind] = [['preOrder', 'pre'], ['inOrder', 'in'], ['postOrder', 'post']][Math.floor(next() * 3)];
         const { result } = runTop(S, key);
         const expected = ref.order(kind);
-        assert.equal(result.msg, expected.length ? `${{ pre: 'Pre-order', in: 'In-order', post: 'Post-order' }[kind]}: ${expected.join(', ')}` : 'The tree is empty, so there is nothing to output.');
+        assert.equal(told(result, S), expected.length ? `${{ pre: 'Pre-order', in: 'In-order', post: 'Post-order' }[kind]}: ${expected.join(', ')}` : 'The tree is empty, so there is nothing to output.');
         assert.deepEqual(S.output, expected);
       }
     }
@@ -588,9 +594,9 @@ test('binary tree: the iterative traversals give the same output as the recursiv
     const S = tconv.init(6);
     for (let i = 0; i < 25; i++) run(tconv.ops.insert, S, String(Math.floor(next() * 60) + 1));
     for (const key of ['preOrder', 'inOrder', 'postOrder']) {
-      const a = runTop(S, key).result.msg;
+      const a = told(runTop(S, key).result, S);
       const { steps, result } = runTop(S, key + 'Iter');
-      assert.equal(result.msg, a, key);
+      assert.equal(told(result, S), a, key);
       assert.ok(steps.every((st) => !st.frames), 'no nested frames');
     }
   }
@@ -991,7 +997,7 @@ test('trees: the three implementations give the same traversal output', () => {
     const S = c.init(6);
     for (const v of values) run(c.ops.insert, S, v);
     return ['preOrder', 'inOrder', 'postOrder', 'preOrderIter', 'inOrderIter', 'postOrderIter', 'breadthFirst']
-      .map((k) => run(c.ops[k], S, impl.opMeta[k].rootArg ? impl.rootArg.start(S) : undefined).result.msg);
+      .map((k) => told(run(c.ops[k], S, impl.opMeta[k].rootArg ? impl.rootArg.start(S) : undefined).result, S));
   });
   assert.deepEqual(outs[1], outs[0]);
   assert.deepEqual(outs[2], outs[0]);
@@ -1014,7 +1020,7 @@ test('trees: breadth-first visits level by level, left to right, and is offered 
       const want = [], q = [root];
       while (q.length) { const n = q.shift(); if (n.v === null) continue; want.push(n.v); q.push(n.l, n.r); }
       const { steps, result } = run(c.ops.breadthFirst, S);
-      assert.equal(result.msg, `Breadth-first: ${want.join(', ')}`, impl.id);
+      assert.equal(told(result, S), `Breadth-first: ${want.join(', ')}`, impl.id);
       assert.ok(steps.some((st) => st.line === 'deq'));
     }
   }
@@ -1054,7 +1060,7 @@ test('linked list matches a reference model: kept in order, delete removes one, 
       assert.equal(run(lconvL.ops.search, S, v).result.ret, ref.includes(Number(v)));
     } else {
       const { result } = run(lconvL.ops.traverse, S);
-      assert.equal(result.msg, ref.length ? `Output: ${ref.join(', ')}` : 'The list is empty, so there is nothing to output.');
+      assert.equal(told(result, S), ref.length ? `Output: ${ref.join(', ')}` : 'The list is empty, so there is nothing to output.');
     }
     assert.deepEqual(lchain(S).map(Number), ref);
   }
@@ -1138,7 +1144,7 @@ test('array linked list matches a reference model, and every slot is on exactly 
       } else if (r < 0.9) {
         assert.equal(run(aconvL.ops.search, S, v).result.ret, ref.includes(Number(v)));
       } else {
-        assert.equal(run(aconvL.ops.traverse, S).result.msg, ref.length ? `Output: ${ref.join(', ')}` : 'The list is empty, so there is nothing to output.');
+        assert.equal(told(run(aconvL.ops.traverse, S).result, S), ref.length ? `Output: ${ref.join(', ')}` : 'The list is empty, so there is nothing to output.');
       }
       const list = achain(S, S.start), free = achain(S, S.free);
       assert.deepEqual(list.map((j) => Number(S.data[j])), ref);

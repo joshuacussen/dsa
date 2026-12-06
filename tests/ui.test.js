@@ -45,6 +45,14 @@ const chips = async (page) => {
   return out;
 };
 const live = (page) => page.locator('.box.live').allInnerTexts();
+/** A finished traversal as "In-order: 1, 2, 3": its name from the message, its values from the Output area. */
+async function told(page) {
+  const m = await msg(page);
+  const t = m.match(/^(.*?) ?[Tt]raversal finished\.$/);
+  if (!t) return m;
+  return `${t[1] || 'Output'}: ${(await page.locator('#stage .outvals .outval').allTextContents()).join(', ')}`;
+}
+
 async function finishOp(page, name, value) {
   if (value !== undefined) await page.fill('#val', value);
   await op(page, name);
@@ -1223,7 +1231,7 @@ test('linked list: in the navigation; insert keeps it in order, delete and searc
   await finishOp(page, 'search', '30');
   assert.equal(await msg(page), '30 is in the list.');
   await finishOp(page, 'traverse');
-  assert.equal(await msg(page), 'Output: 10, 20, 30, 50');
+  assert.equal(await told(page), 'Output: 10, 20, 30, 50');
   assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['10', '20', '30', '50']);
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
@@ -1262,7 +1270,7 @@ test('linked list in an array: the implementation selector offers it; the arrays
   assert.match(await msg(page), /List is full/);
   await finishOp(page, 'delete', '10');
   await finishOp(page, 'traverse');
-  assert.equal(await msg(page), 'Output: 20, 30');
+  assert.equal(await told(page), 'Output: 20, 30');
   // the data row of the table: slot 1 held 10 and still does (faded), as it is now free
   const data = await page.locator('#stage .treedata .tcell').evaluateAll((cs) => cs.map((c) => [c.classList.contains('empty'), c.querySelector('.val:not(.idx)')?.textContent ?? '']));
   assert.deepEqual(data.map(([free]) => free), [false, true, false]);
@@ -1330,11 +1338,11 @@ test('binary tree: search finds a value or says it is not there, and the travers
   await finishOp(page, 'search', '65');
   assert.equal(await msg(page), '65 is not in the tree.');
   await finishOp(page, 'preOrder');
-  assert.equal(await msg(page), 'Pre-order: 50, 30, 20, 40, 70, 60, 80');
+  assert.equal(await told(page), 'Pre-order: 50, 30, 20, 40, 70, 60, 80');
   await finishOp(page, 'inOrder');
-  assert.equal(await msg(page), 'In-order: 20, 30, 40, 50, 60, 70, 80');
+  assert.equal(await told(page), 'In-order: 20, 30, 40, 50, 60, 70, 80');
   await finishOp(page, 'postOrder');
-  assert.equal(await msg(page), 'Post-order: 20, 40, 30, 60, 80, 70, 50');
+  assert.equal(await told(page), 'Post-order: 20, 40, 30, 60, 80, 70, 50');
   assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['20', '40', '30', '60', '80', '70', '50']);
   assert.equal(await page.locator('#stage .tnode.visited').count(), 7);
   assert.deepEqual(page.errors, []);
@@ -1363,7 +1371,7 @@ test('binary tree: the call stack grows as a traversal goes down and shrinks as 
   assert.equal(Math.max(...sizes), 4, 'Main program, the root, 30, and an empty place below it');
   assert.equal(sizes[0], 2);
   assert.deepEqual(await page.locator('#stack .sframe .sname').allTextContents(), ['Main program'], 'the stack is empty again at the end');
-  assert.equal(await msg(page), 'In-order: 30, 50, 70');
+  assert.equal(await told(page), 'In-order: 30, 50, 70');
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
 });
@@ -1451,11 +1459,11 @@ test('binary tree: the iterative traversals give the same output, with the stack
     await page.click('#next');
   }
   assert.ok(sawStack, 'the stack of nodes is shown');
-  assert.equal(await msg(page), 'In-order: 20, 30, 50, 70');
+  assert.equal(await told(page), 'In-order: 20, 30, 50, 70');
   assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['20', '30', '50', '70']);
   for (const [name, expected] of [['preOrderIter', 'Pre-order: 50, 30, 20, 70'], ['postOrderIter', 'Post-order: 20, 30, 70, 50']]) {
     await finishOp(page, name);
-    assert.equal(await msg(page), expected);
+    assert.equal(await told(page), expected);
   }
   assert.deepEqual(page.errors, []);
   await page.ctx.close();
@@ -1473,7 +1481,7 @@ test('trees: breadth-first is offered either way, steps with a queue in the watc
       await page.click('#next');
     }
     assert.ok(sawQueue, `${impl}: the queue is shown`);
-    assert.equal(await msg(page), 'Breadth-first: 50, 30, 70, 20');
+    assert.equal(await told(page), 'Breadth-first: 50, 30, 70, 20');
     assert.deepEqual(await page.locator('#stage .outvals .outval').allTextContents(), ['50', '30', '70', '20']);
     await page.click('[data-trav="iter"]');
     assert.equal(await page.locator('[data-op="breadthFirst"]').count(), 1, 'still offered with the iterative traversals');
@@ -1483,7 +1491,7 @@ test('trees: breadth-first is offered either way, steps with a queue in the watc
   const hidden = await open('ds=tree&anim=off');
   await buildTree(hidden, ['50', '30', '70']);
   await op(hidden, 'breadthFirst');
-  assert.equal(await msg(hidden), 'Breadth-first: 50, 30, 70');
+  assert.equal(await told(hidden), 'Breadth-first: 50, 30, 70');
   await hidden.ctx.close();
 });
 
@@ -1520,7 +1528,7 @@ test('array binary tree: it has its own implementation, with values stored at 2i
     await page.click('#next');
   }
   assert.ok(deepest >= 4);
-  assert.equal(await msg(page), 'Pre-order: 50, 30, 20, 70');
+  assert.equal(await told(page), 'Pre-order: 50, 30, 20, 70');
   assert.match(await page.locator('#code').innerText(), /self\.items/);
   await buildTree(page, ['90', '91', '92', '93', '94', '95']);   // down the right to the seventh level: the array has grown twice
   assert.equal(await page.locator('#stage .tcell').count(), 127);
@@ -1553,7 +1561,7 @@ for (const [impl, label] of [['bst', 'node objects'], ['bstarray', 'array']]) {
     assert.equal(await msg(page), '99 is not in the tree, so nothing was deleted.');
     assert.deepEqual((await treeValues(page)).sort(), ['40', '60', '70', '80']);
     await finishOp(page, 'inOrder');
-    assert.equal(await msg(page), 'In-order: 40, 60, 70, 80');
+    assert.equal(await told(page), 'In-order: 40, 60, 70, 80');
     assert.deepEqual(page.errors, []);
     await page.ctx.close();
   });
@@ -1596,7 +1604,7 @@ test('adjacency matrix tree: a 1 for each edge, child() runs as a frame, and del
   assert.equal(await msg(page), 'Deleted 30.');
   assert.equal(await page.locator('#stage .mcell.one').count(), 2);
   await finishOp(page, 'inOrder');
-  assert.equal(await msg(page), 'In-order: 20, 50, 70');
+  assert.equal(await told(page), 'In-order: 20, 50, 70');
   await page.click('#tabs [data-view="insert"]');
   assert.match(await page.locator('#code').innerText(), /self\.matrix\[current\]\[node\] = 1/);
   assert.deepEqual(page.errors, []);
@@ -1616,7 +1624,7 @@ test('binary tree: the Recursive/Iterative switch swaps the traversal buttons an
   assert.match(await page.locator('#code').innerText(), /def in_order_iterative\(self\):/, 'the listing shown follows the switch');
   assert.deepEqual((await treeValues(page)).sort(), ['30', '50', '70'], 'the tree is kept');
   await finishOp(page, 'inOrderIter');
-  assert.equal(await msg(page), 'In-order: 30, 50, 70');
+  assert.equal(await told(page), 'In-order: 30, 50, 70');
   await page.click('[data-trav="rec"]');
   assert.equal(await page.locator('[data-op="inOrder"]').count(), 1);
   assert.deepEqual(page.errors, []);
@@ -1709,7 +1717,7 @@ test('Step over runs a whole recursive call and stops at the next line of the ca
     lines.push((await page.evaluate(() => document.querySelector('#code .ln.active')?.textContent.trim())).replace(/^\d+/, ''));
     await page.click('#over');
   }
-  assert.equal(await msg(page), 'In-order: 30, 50, 70');
+  assert.equal(await told(page), 'In-order: 30, 50, 70');
   assert.deepEqual(lines, ['def in_order(self, node):', 'if node is not None:', 'self.in_order(node.left)', 'print(node.data)', 'self.in_order(node.right)']);
   await page.click('#back');
   assert.ok(await page.locator('#stack .sframe').count() > 2, 'Step back goes to the last step inside the call');

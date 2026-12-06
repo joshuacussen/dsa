@@ -61,8 +61,8 @@ export function walkListings(code) {
   };
 }
 
-/** The message at the end of a traversal. */
-export const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]}: ${S.output.join(', ')}` : 'The tree is empty, so there is nothing to output.');
+/** The message at the end of a traversal. The values themselves are in the Output area, so it does not repeat them. */
+export const outputMsg = (key, S) => (S.output.length ? `${TITLES[key]} traversal finished.` : 'The tree is empty, so there is nothing to output.');
 
 /* One call of a recursive traversal at place `p`. The adapter `A` reads the implementation's storage:
      A.arg(S, p)         p as the code sees it, for the watch window and call stack ("Node(50)", 3, or null)

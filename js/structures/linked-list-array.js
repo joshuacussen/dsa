@@ -243,7 +243,7 @@ function* traverse(S, L) {
     cur = S.pointer[cur];
     L.current = cur;
   }
-  return { msg: S.output.length ? `Output: ${S.output.join(', ')}` : 'The list is empty, so there is nothing to output.' };
+  return { msg: S.output.length ? 'Traversal finished.' : 'The list is empty, so there is nothing to output.' };
 }
 
 /** The setup: both arrays, every slot on the free list in order (0 -> 1 -> ... -> -1), and an empty list. */
