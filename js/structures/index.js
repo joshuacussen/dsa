@@ -13,7 +13,7 @@ import { linkedList } from './linked-list.js';
 import { linkedListArray } from './linked-list-array.js';
 import { hashProbing } from './hash-probing.js';
 import { hashChaining } from './hash-chaining.js';
-import { graphList, graphMatrix } from './graph.js';
+import { graphList, graphMatrix, graphObjects } from './graph.js';
 import { binaryTree } from './binary-tree.js';
 import { binaryTreeArray } from './binary-tree-array.js';
 import { binaryTreeMatrix } from './binary-tree-matrix.js';
@@ -23,7 +23,7 @@ export const structures = {
   queue: { id: 'queue', nav: 'Queue', defaultImpl: 'linear', implementations: { linear: linearQueue, circular: queue, linked: linkedQueue } },
   list: { id: 'list', nav: 'Linked list', defaultImpl: 'linked', implementations: { linked: linkedList, array: linkedListArray } },
   hash: { id: 'hash', nav: 'Hash table', defaultImpl: 'probing', implementations: { probing: hashProbing, chaining: hashChaining } },
-  graph: { id: 'graph', nav: 'Graph', defaultImpl: 'adjlist', implementations: { adjlist: graphList, adjmatrix: graphMatrix } },
+  graph: { id: 'graph', nav: 'Graph', defaultImpl: 'adjlist', implementations: { adjlist: graphList, adjmatrix: graphMatrix, objects: graphObjects } },
   tree: { id: 'tree', nav: 'Binary tree', defaultImpl: 'bst', implementations: { bst: binaryTree, bstarray: binaryTreeArray, bstmatrix: binaryTreeMatrix } }
 };
 export const STRUCTURE_IDS = Object.keys(structures);

@@ -1,7 +1,8 @@
 /* Draws a graph (see structures/graph.js): its vertices where the example puts them, its edges (with arrowheads
    when it is directed), visited vertices filled in, the vertex being worked on highlighted, and the edge being
    followed drawn thicker. Under a rule, in its own area that never moves: the adjacency list (a row per vertex
-   with its neighbours' numbers) or the adjacency matrix, with the part being read highlighted. Then the Output.
+   with its neighbours' numbers), the adjacency matrix, or the Vertex objects (each with its name, visited and its
+   neighbours), with the part being read highlighted. Then the Output.
 
    hl is { node, edge?: [from, to], cell?: [row, column] }. */
 
@@ -11,8 +12,8 @@ const R = 24;
 const CELL = 40;
 
 export class GraphView {
-  constructor(stage, { matrix = false } = {}) {
-    this.matrix = matrix;
+  constructor(stage, { mode = 'list' } = {}) {
+    this.mode = mode;
     stage.innerHTML = '<div class="hscroll"></div>'
       + '<div class="output empty" role="status" aria-label="Output"><span class="outlbl">Output:</span><span class="outvals"></span></div>'
       + '<div class="treedata"></div>';
@@ -43,7 +44,7 @@ export class GraphView {
       c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', R); c.setAttribute('class', 'tcircle');
       grp.appendChild(c);
       grp.appendChild(g.text(x, y, name, 'val'));
-      grp.appendChild(g.text(x + R + 6, y - R + 2, v, 'idx'));
+      if (this.mode !== 'objects') grp.appendChild(g.text(x + R + 6, y - R + 2, v, 'idx'));   // objects have no numbers
       g.grow(x - R, y - R, x + R + 14, y + R);
     });
     g.setView({ x: 40, y: 0, w: 580, h: 310 });
@@ -56,7 +57,7 @@ export class GraphView {
       e.textContent = v;
       return e;
     }));
-    if (this.matrix) this.drawMatrix(S, h); else this.drawList(S, h);
+    if (this.mode === 'matrix') this.drawMatrix(S, h); else if (this.mode === 'objects') this.drawObjects(S, h); else this.drawList(S, h);
   }
 
   /** A row per vertex: its number, its name, then its neighbours' numbers in order. */
@@ -78,6 +79,34 @@ export class GraphView {
       if (!ws.length) t.text(76 + 20, y + CELL / 2, '[ ]', 'idx');
     });
     t.setView({ x: -10, y: -36, w: 76 + 6 * CELL + 30, h: 8 * (CELL + 6) + 40 });
+  }
+
+  /** A box per Vertex object: its name, its visited attribute and its list of neighbours (each a Vertex). */
+  drawObjects(S, h) {
+    const t = this.data;
+    t.clear();
+    const NW = 64, VW = 72, x0 = 60, nx = x0 + NW + VW + 16;
+    t.text(x0 + NW / 2, -14, 'name', 'lbl');
+    t.text(x0 + NW + VW / 2, -14, 'visited', 'lbl');
+    t.text(nx + 40, -14, 'neighbours', 'lbl');
+    S.names.forEach((name, v) => {
+      const y = v * (CELL + 6);
+      t.text(24, y + CELL / 2, name.toLowerCase(), 'idx');
+      const row = t.group('tcell vobj' + (h.node === v ? ' hl' : ''));
+      row.appendChild(t.rect(x0, y, NW, CELL, 'cellbox'));
+      row.appendChild(t.text(x0 + NW / 2, y + CELL / 2, `"${name}"`, 'val'));
+      const vis = t.group('tcell' + (S.visited[v] ? '' : ' empty') + (h.node === v ? ' hl' : ''));
+      vis.appendChild(t.rect(x0 + NW, y, VW, CELL, 'cellbox'));
+      vis.appendChild(t.text(x0 + NW + VW / 2, y + CELL / 2, S.visited[v] ? 'True' : 'False', 'val'));
+      S.adj[v].forEach((w, i) => {
+        const x = nx + i * CELL;
+        const cell = t.group('tcell' + (h.edge && h.edge[0] === v && h.edge[1] === w ? ' hl' : ''));
+        cell.appendChild(t.rect(x, y, CELL - 4, CELL, 'cellbox'));
+        cell.appendChild(t.text(x + (CELL - 4) / 2, y + CELL / 2, S.names[w].toLowerCase(), 'val'));
+      });
+      if (!S.adj[v].length) t.text(nx + 20, y + CELL / 2, '[ ]', 'idx');
+    });
+    t.setView({ x: -10, y: -36, w: nx + 4 * CELL + 30, h: 8 * (CELL + 6) + 40 });
   }
 
   /** The matrix: names along the top and down the side, a 0 or 1 in each cell. */

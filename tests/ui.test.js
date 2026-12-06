@@ -1381,7 +1381,8 @@ test('hash table: the hash function is chosen from a select; the ASCII sum takes
 test('graph: in the navigation; depth-first from a typed vertex, recursively and iteratively, in both implementations', async () => {
   const page = await open('anim=off');
   await page.click('#nav [data-ds="graph"]');
-  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['Adjacency list', 'Adjacency matrix']);
+  assert.deepEqual(await page.locator('#impl option').allTextContents(), ['Adjacency list', 'Adjacency matrix', 'Vertex objects']);
+  assert.deepEqual(await page.locator('#opBtns button').allInnerTexts(), ['Depth-first', 'Breadth-first']);
   assert.equal(await page.locator('#option option').count(), 4);
   await finishOp(page, 'depthFirst', 'a');
   assert.equal(await told(page), 'Depth-first: A, B, D, C, F, E');
@@ -1409,6 +1410,27 @@ test('graph: in the navigation; depth-first from a typed vertex, recursively and
   assert.match(await msg(p3), /no vertex Q/);
   assert.deepEqual(p3.errors, []);
   await p3.ctx.close();
+});
+
+test('graph: breadth-first, and vertex objects with their visited attribute and the queue in the watch window', async () => {
+  const page = await open('ds=graph&impl=objects&code=on&anim=off&lang=py&style=oop');
+  assert.equal(await page.locator('#h-ds').textContent(), 'Graph (vertex objects)');
+  await page.fill('#val', 'a');
+  await op(page, 'breadthFirst');
+  assert.match(await page.locator('#watch').innerText(), /start\s*Vertex\(A\)/);
+  let sawQueue = false;
+  while (await page.locator('#next').isEnabled()) {
+    if (/queue\s*\[Vertex\(B\), Vertex\(C\)\]/.test(await page.locator('#watch').innerText())) sawQueue = true;
+    await page.click('#next');
+  }
+  assert.ok(sawQueue, 'the queue holds Vertex objects');
+  assert.equal(await told(page), 'Breadth-first: A, B, C, D, E, F');
+  assert.deepEqual(await page.locator('#stage .vobj + .tcell .val').allTextContents(), Array(6).fill('True'));
+  assert.match((await page.locator('#codeCard').innerText()), /neighbour\.visited = True/);
+  await finishOp(page, 'depthFirst', 'F');
+  assert.equal(await told(page), 'Depth-first: F, D, B, A, C, E');
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
 });
 
 test('binary tree: the navigation offers it, and it starts empty with its operations', async () => {
