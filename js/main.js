@@ -224,6 +224,7 @@ function render() {
 }
 
 function applyVisibility() {
+  document.documentElement.classList.remove('code-off');      // the page's head script hid the code until now
   const showCode = settings.code.value;
   const showWatch = settings.watch.value;
   // the right-hand column holds the code, the watch window and the call stack; it goes when none of them is shown

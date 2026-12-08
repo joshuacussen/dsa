@@ -35,7 +35,11 @@ nav button:disabled { opacity: .55; cursor: not-allowed; }
 .grid.no-side { grid-template-columns: minmax(0, 1100px); justify-content: center; }
 /* the right-hand column stays in view and scrolls by itself, so the code can be read without losing the visual */
 .side { position: sticky; top: 12px; max-height: calc((100vh - 24px) / var(--zoom, 1)); overflow-y: auto; overscroll-behavior: contain; }
+/* before main.js has run: the same layout as .no-code, with the code cards out of sight */
+html.code-off #codeCard, html.code-off #stepCard, html.code-off #stackCard, html.code-off #divider { display: none; }
+html.code-off .grid:not(.no-code):not(.no-side) { grid-template-columns: minmax(0, 1fr) minmax(260px, 360px); column-gap: 16px; }
 @media (max-width: 860px) {
+  html.code-off .grid:not(.no-code):not(.no-side),
   .grid, .grid.no-code { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
   .divider { display: none; }
   .side { position: static; max-height: none; overflow: visible; }
