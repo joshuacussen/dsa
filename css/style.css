@@ -49,6 +49,8 @@ nav button:disabled { opacity: .55; cursor: not-allowed; }
   display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
 }
+.linkpanel { min-width: 300px; }
+.linkpanel .linkurl { width: 100%; box-sizing: border-box; text-align: left; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); color: inherit; font: .8rem ui-monospace, Menlo, Consolas, monospace; margin-bottom: 4px; }
 .viewpanel hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; width: 100%; }
 .vitem { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: .9rem; cursor: pointer; }
 .vitem > input[type="checkbox"] { order: 2; width: 18px; height: 18px; accent-color: var(--accent); }
@@ -142,8 +144,15 @@ input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px;
 .ceiling { margin-bottom: 10px; }
 .ceiling:empty { display: none; }
 
-.msg { border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 10px 12px; min-height: 3.4em; margin-bottom: 10px; }
-.msg.err { border-color: var(--err); background: var(--err-soft); }
+/* The message stays at the foot of the window while the drawing above it is taller than the window, so it can
+   be read while stepping. The panel colour underneath keeps it solid over whatever scrolls behind it. */
+.msg {
+  position: sticky; bottom: 10px; z-index: 5;
+  border-left: 4px solid var(--accent); background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--panel);
+  border-radius: 6px; padding: 10px 12px; min-height: 3.4em; margin-bottom: 10px;
+  box-shadow: 0 0 0 1px var(--border), 0 4px 14px rgba(0, 0, 0, .1);
+}
+.msg.err { border-color: var(--err); background: linear-gradient(var(--err-soft), var(--err-soft)), var(--panel); }
 /* Watch window */
 .watch { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .wblock { border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); padding: 6px 8px 8px; min-width: 170px; }

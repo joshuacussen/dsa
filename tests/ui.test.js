@@ -1905,3 +1905,55 @@ test('trees: a big tree stays readable; when it is still too wide it scrolls sid
     await page.ctx.close();
   }
 });
+
+test('link: the Link menu builds an address for what is on screen, and it opens the same thing', async () => {
+  const page = await open('ds=queue&impl=linear');
+  await page.selectOption('#pointer', 'next-free');
+  await page.selectOption('#option', 'reset');
+  await page.click('#linkBtn');
+  let url = new URL(await page.inputValue('#linkUrl'));
+  assert.equal(url.searchParams.get('ds'), 'queue');
+  assert.equal(url.searchParams.get('impl'), 'linear');
+  assert.equal(url.searchParams.get('rear'), 'next-free');
+  assert.equal(url.searchParams.get('empty'), 'reset');
+  assert.equal(url.searchParams.has('style'), false, 'style and language only with the box ticked');
+  await page.check('#linkStyle');
+  await page.check('#linkCode');
+  url = new URL(await page.inputValue('#linkUrl'));
+  assert.equal(url.searchParams.get('style'), 'oop');
+  assert.equal(url.searchParams.get('lang'), 'python');
+  assert.equal(url.searchParams.get('code'), 'on');
+  // opening it shows the same variant, with those controls fixed (hidden)
+  await page.goto(url.toString());
+  await page.waitForSelector('#opBtns button');
+  assert.equal(await page.locator('#pointerWrap').isHidden(), true);
+  assert.equal(await page.locator('#showCode').isChecked(), true);
+  // only one menu is open at a time, and Escape closes it
+  await page.click('#viewBtn');
+  assert.equal(await page.locator('#linkPanel').isHidden(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#viewPanel').isHidden(), true);
+  assert.deepEqual(page.errors, []);
+  await page.ctx.close();
+});
+
+test('link: options already in the address (zoom, vars) are kept, and trees say how traversals are written', async () => {
+  const page = await open('ds=tree&impl=bstarray&trav=iterative&zoom=125');
+  await page.click('#linkBtn');
+  const url = new URL(await page.inputValue('#linkUrl'));
+  assert.equal(url.searchParams.get('zoom'), '125');
+  assert.equal(url.searchParams.get('trav'), 'iterative');
+  assert.equal(url.searchParams.get('impl'), 'bstarray');
+  await page.ctx.close();
+});
+
+test('message: stays in view at the foot of the window while the drawing above it is taller than the window', async () => {
+  const page = await open('ds=tree&impl=bstmatrix&code=on');
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.fill('#val', '50');
+  await op(page, 'insert');
+  await page.click('#next');
+  const box = await page.locator('#msg').boundingBox();
+  assert.ok(box.y + box.height <= 650, `the message ends at ${box.y + box.height}, inside a 650px window`);
+  await page.ctx.close();
+});

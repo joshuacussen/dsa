@@ -54,7 +54,7 @@
   }
 }
 </script>
-<link rel="stylesheet" href="css/style.css?v=d6bee6f3">
+<link rel="stylesheet" href="css/style.css?v=824db0e5">
 </head>
 <body>
 <div class="app">
@@ -65,6 +65,15 @@
       <button disabled title="Coming soon" id="navSoon">Tree</button>
     </nav>
     <div class="actions">
+      <div class="viewmenu" id="linkMenu">
+        <button class="btn" id="linkBtn" type="button" aria-expanded="false" aria-controls="linkPanel">Link</button>
+        <div class="viewpanel linkpanel" id="linkPanel" role="group" aria-label="Link to this setup" hidden>
+          <input id="linkUrl" class="linkurl" type="text" readonly aria-label="Link to this setup">
+          <label class="vitem" id="linkStyleWrap">Include code style and language <input type="checkbox" id="linkStyle"></label>
+          <label class="vitem" id="linkCodeWrap">Show the code at first <input type="checkbox" id="linkCode"></label>
+          <button class="btn" id="linkCopy" type="button">Copy link</button>
+        </div>
+      </div>
       <div class="viewmenu">
         <button class="btn" id="viewBtn" type="button" aria-expanded="false" aria-controls="viewPanel">View</button>
         <div class="viewpanel" id="viewPanel" role="group" aria-label="View" hidden>
@@ -185,6 +194,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=1c6b5666"></script>
+<script type="module" src="js/main.js?v=78fb651f"></script>
 </body>
 </html>

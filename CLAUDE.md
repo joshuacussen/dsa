@@ -86,6 +86,8 @@ accessible, 25%–75%, remembered in `dsv.split`) and the right column (`#side`:
 
 The header has the nav and a **View menu** (`#viewBtn` / `#viewPanel`, closes on Escape or an outside click) holding the card toggles `#showCode`, `#showWatch` (`settings.watch`, `?watch=on|off`, forced off by `?vars=off`), `#showStack`, plus `#showAnim`, `#codeSize`, `#zoom` and `#theme`; each sits in a `*Wrap` label that `applyVisibility()` hides when a URL locks it. Code, watch and call stack cards are `.collapsible`: the `.cardtoggle` button in the `h2` folds the `.cardbody` (remembered as `dsv.fold.<id>`). UI tests open the menu with `viewMenu(page)` before touching its controls.
 
+The **Link menu** (`#linkBtn` / `#linkPanel`, beside View; one menu open at a time) builds an address from `currentLink()` in `main.js`: `ds`, `impl`, the pointer key and every descriptor `options` key, `trav` when there are variants, optionally `style`/`lang`/`code=on`; other options already in the address are kept. `#msg` is `position: sticky; bottom` so the step message stays on screen when the drawing is taller than the window.
+
 A Zoom control (`?zoom=`, CSS `zoom` on `<html>`) scales everything for projecting. The code and watch window text size is a
 setting ("Code size", `?codesize=s|m|l|xl`, CSS variable `--code-size`); an earlier automatic scaling
 by container query was removed because Joshua did not like the size changing. Joshua uses it both

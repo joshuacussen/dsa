@@ -475,15 +475,66 @@ $('#showWatch').addEventListener('change', (e) => {
   applyVisibility();
 });
 
-/* The View menu: which cards are shown, and how things look. */
-function openView(open) {
-  $('#viewPanel').hidden = !open;
-  $('#viewBtn').setAttribute('aria-expanded', String(open));
+/* The View and Link menus (one open at a time). View: which cards are shown, and how things look.
+   Link: a URL that opens this structure, implementation and variant, ready to paste into a lesson. */
+const menus = [['#viewBtn', '#viewPanel'], ['#linkBtn', '#linkPanel']];
+function openMenu(btn, open) {
+  menus.forEach(([b, p]) => {
+    const on = open && b === btn;
+    $(p).hidden = !on;
+    $(b).setAttribute('aria-expanded', String(on));
+  });
 }
-$('#viewBtn').addEventListener('click', () => openView($('#viewPanel').hidden));
-document.addEventListener('click', (e) => { if (!e.target.closest('.viewmenu')) openView(false); });
+const openView = (open) => openMenu('#viewBtn', open);
+menus.forEach(([b, p]) => $(b).addEventListener('click', () => openMenu(b, $(p).hidden)));
+document.addEventListener('click', (e) => { if (!e.target.closest('.viewmenu')) openMenu(null, false); });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('#viewPanel').hidden) { openView(false); $('#viewBtn').focus(); }
+  if (e.key !== 'Escape') return;
+  const open = menus.find(([, p]) => !$(p).hidden);
+  if (open) { openMenu(null, false); $(open[0]).focus(); }
+});
+
+const LONG = { rec: 'recursive', iter: 'iterative', proc: 'procedural', py: 'python' };
+/** The link for what is on screen: the structure, its implementation and the settings that change how it
+ *  behaves; optionally the code's style and language and whether the code starts open. Other options in the
+ *  current address (zoom, vars and so on) are kept. Every option in a link fixes that setting for whoever opens it. */
+function currentLink() {
+  const url = new URL(location.href);
+  const q = url.searchParams;
+  ['ds', 'impl', 'trav', 'style', 'lang', 'top', 'rear', 'empty', 'hash', 'graph'].forEach((k) => q.delete(k));
+  q.set('ds', group.id);
+  q.set('impl', implSetting.value);
+  const keys = [struct.pointerKey, ...(struct.options || []).map((o) => o.key)].filter(Boolean);
+  keys.forEach((k) => q.set(k, settings[k].value));
+  if (hasVariants()) q.set('trav', LONG[settings.trav.value] || settings.trav.value);
+  if ($('#linkStyle').checked) {
+    q.set('style', LONG[settings.style.value] || settings.style.value);
+    q.set('lang', LONG[settings.lang.value] || settings.lang.value);
+  }
+  if (q.get('code') !== 'off') {
+    if ($('#linkCode').checked) q.set('code', 'on'); else q.delete('code');
+  }
+  url.hash = '';
+  return url.toString().replace(/%2C/g, ',');
+}
+function showLink() { $('#linkUrl').value = currentLink(); $('#linkCopy').textContent = 'Copy link'; }
+$('#linkBtn').addEventListener('click', () => {
+  if ($('#linkPanel').hidden) return;
+  // start from what is on screen: the code open, and the style and language if the address already fixed them
+  $('#linkCode').checked = settings.code.value;
+  $('#linkStyle').checked = settings.style.locked || settings.lang.locked;
+  $('#linkCodeWrap').hidden = settings.code.locked;
+  showLink();
+});
+['#linkStyle', '#linkCode'].forEach((id) => $(id).addEventListener('change', showLink));
+$('#linkUrl').addEventListener('focus', (e) => e.target.select());
+$('#linkCopy').addEventListener('click', async () => {
+  const text = currentLink();
+  $('#linkUrl').value = text;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* fall back below */ }
+  if (!ok) { $('#linkUrl').select(); try { ok = document.execCommand('copy'); } catch (e) { /* leave it selected */ } }
+  $('#linkCopy').textContent = ok ? 'Copied' : 'Press Ctrl+C to copy';
 });
 
 /* Cards that can be folded away from their header (remembered). */

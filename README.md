@@ -53,6 +53,8 @@ Adding an option to the URL fixes that setting and hides its control, so a link 
 | `?zoom=100`, `125` or `150` | Text and drawing size, for projecting (hides the zoom control) |
 | `?vars=off` | Hide the `top` pointer, the state notes and the watch window |
 
+The **Link** button in the header builds one of these addresses for what is on screen (structure, implementation and the settings that change how it behaves, with optional code style, language and "show the code at first") and copies it.
+
 Example, for a "work out how this stack behaves" task: `?top=next-free&code=off&vars=off`
 
 ## Structure
